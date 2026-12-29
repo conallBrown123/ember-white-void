@@ -537,15 +537,25 @@ setInterval(() => {
 }, TICK_MS);
 
 // HTTP server
+const openSockets = new Set();
+setInterval(() => {
+  const ping = wsEncodeControl(0x09, Buffer.from('hb'));
+  for (const s of openSockets) {
+    if (s.destroyed) { openSockets.delete(s); continue; }
+    try { s.write(ping); } catch (_) { openSockets.delete(s); }
+  }
+}, 25000).unref();
+
 const server = http.createServer((req, res) => {
-  if (req.url === '/health') {
+  const pathname = (req.url || '/').split('?')[0];
+  if (pathname === '/health') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    return res.end(JSON.stringify({ ok: true, rooms: rooms.size, version: 3 }));
+    return res.end(req.method === 'HEAD' ? undefined : JSON.stringify({ ok: true, rooms: rooms.size, version: 4 }));
   }
   fs.readFile(INDEX_PATH, (err, data) => {
     if (err) { res.writeHead(500); return res.end('index.html not found'); }
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    res.end(data);
+    res.end(req.method === 'HEAD' ? undefined : data);
   });
 });
 
@@ -560,6 +570,7 @@ server.on('upgrade', (req, socket) => {
     `Sec-WebSocket-Accept: ${accept}\r\n\r\n`
   );
 
+  openSockets.add(socket);
   const client = { socket, cred: null, roomCode: null };
   let buffer = Buffer.alloc(0);
 
@@ -579,11 +590,13 @@ server.on('upgrade', (req, socket) => {
       if (masked && mask) for (let i = 0; i < payload.length; i++) payload[i] ^= mask[i & 3];
       if (opcode === 0x08) { try { socket.end(wsEncodeControl(0x08)); } catch (_) {} return; }
       if (opcode === 0x09) { try { socket.write(wsEncodeControl(0x0a, payload)); } catch (_) {} continue; }
+      if (opcode === 0x0a) continue; // pong
       if (opcode === 0x01) { try { handleClientMsg(client, JSON.parse(payload.toString('utf8'))); } catch (_) {} }
     }
   });
 
   const onClose = () => {
+    openSockets.delete(socket);
     if (!client.roomCode) return;
     const room = rooms.get(client.roomCode);
     if (!room) return;
@@ -607,6 +620,6 @@ server.on('upgrade', (req, socket) => {
   socket.on('error', onClose);
 });
 
-server.listen(PORT, () => {
-  console.log(`EMBER — White Void v3 server listening on http://localhost:${PORT} (WebSocket /ws)`);
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`EMBER — White Void v4 server listening on http://0.0.0.0:${PORT} (WebSocket /ws)`);
 });

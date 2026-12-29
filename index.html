@@ -2278,12 +2278,16 @@ const Net = {
   expiresAt: 0, roundTimer: 120, countdown: 0, tx: 0, retryT: 0, retryN: 0,
   init() {
     try {
-      if ((location.protocol === 'http:' || location.protocol === 'https:') && (location.hostname === 'localhost' || location.hostname === '127.0.0.1' || location.port)) {
-        this.url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
-      }
       const sp = new URLSearchParams(location.search);
       const rc = sp.get('room');
       if (rc) { document.getElementById('codeInp').value = rc.toUpperCase().slice(0, 6); }
+      const srv = sp.get('server');
+      if (srv) { this.url = srv.trim(); safeSet('ember_srv', this.url); }
+      else if ((location.protocol === 'http:' || location.protocol === 'https:') && location.hostname && !location.hostname.endsWith('.github.io')) {
+        this.url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
+      } else {
+        this.url = safeGet('ember_srv') || '';
+      }
     } catch (_) {}
     if (this.url) document.getElementById('srvInp').value = this.url;
     if (navigator.share) document.getElementById('btnShare').classList.remove('hidden');
@@ -2292,8 +2296,13 @@ const Net = {
   },
   connect(u, autoResume) {
     u = (u || this.url || '').trim();
-    if (!u) return this.note('Enter a WebSocket URL (e.g. ws://localhost:8080/ws).', 'err');
-    this.url = u; this.close(true); this.status = 'connecting'; this.note('Connecting…', ''); this.ui();
+    if (!u) return this.note('Enter a WebSocket URL (e.g. wss://your-app.onrender.com/ws).', 'err');
+    if (u.startsWith('http://')) u = 'ws://' + u.slice(7);
+    if (u.startsWith('https://')) u = 'wss://' + u.slice(8);
+    if (!/\/ws(\?|$)/.test(u)) u = u.replace(/\/+$/, '') + '/ws';
+    this.url = u; safeSet('ember_srv', u); document.getElementById('srvInp').value = u;
+    this.close(true); this.status = 'connecting';
+    this.note('Connecting (free-tier servers can take ~30–60s to wake up)…', ''); this.ui();
     try {
       const ws = new WebSocket(u); this.ws = ws;
       ws.onopen = () => {
