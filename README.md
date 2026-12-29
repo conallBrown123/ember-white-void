@@ -3,8 +3,9 @@
 A minimalist, side-view 2D elemental-bending browser game featuring articulated stick-figure martial arts, stylized procedural elemental physics (`ScalarField` Fire/Water/Ice/Lava, chiseled rigid Earth, bounded `32×14` Air velocity field, seeded Lightning discharges), and optional authoritative WebSocket PvP duels.
 
 ## Play Online (Free)
-- **GitHub Pages (Solo: Train + Battle):** Open `https://conallbrown123.github.io/ember-white-void/` (enabled from the `main` branch root).
-- **iPhone / iPad:** Open the link in Safari and tap **Share → Add to Home Screen** to launch full-screen in landscape.
+- **Live Game + Online 1v1 Duels (Render):** Open `https://ember-white-void.onrender.com/` (free tier may take ~30–60s to wake up when idle).
+- **Fast Static Mirror (GitHub Pages, auto-connects Duel to Render):** Open `https://conallbrown123.github.io/ember-white-void/`.
+- **iPhone / iPad:** Open either link in Safari and tap **Share → Add to Home Screen** to launch full-screen in landscape.
 
 ## Controls
 - **Touch (Landscape first):** Left pad (`◀ ▶ JUMP`), right pad (ability buttons, `5` on Earth, `4` on Fire/Lightning/Water/Ice/Lava/Air).

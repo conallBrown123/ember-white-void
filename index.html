@@ -270,9 +270,9 @@
       <h2>Duel Rooms</h2>
       <button class="icon-btn" id="btnCloseDuel">✕</button>
     </div>
-    <div class="note" id="duelNote">Live PvP connects to server.js. Train and Battle work offline; no bots are disguised as live players.</div>
+    <div class="note" id="duelNote">Live 1v1 PvP connects automatically (free server can take ~30–60s to wake up when idle). No bots are disguised as live players.</div>
     <div class="row">
-      <input class="inp" id="srvInp" placeholder="ws://localhost:8080/ws" />
+      <input class="inp" id="srvInp" placeholder="wss://ember-white-void.onrender.com/ws" />
       <button class="b-sec" id="btnConn">Connect</button>
     </div>
     <div id="lobbyBtns" style="display:flex;flex-direction:column;gap:8px">
@@ -2272,6 +2272,7 @@ function stepAI(e, dt) {
   }
 }
 
+const DEFAULT_DUEL_WS = 'wss://ember-white-void.onrender.com/ws';
 const Net = {
   ws: null, url: '', status: 'offline', phase: 'lobby', room: '',
   cred: safeGet('ember_rc_cred') || '', mySlot: -1, ready: false,
@@ -2286,9 +2287,11 @@ const Net = {
       else if ((location.protocol === 'http:' || location.protocol === 'https:') && location.hostname && !location.hostname.endsWith('.github.io')) {
         this.url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
       } else {
-        this.url = safeGet('ember_srv') || '';
+        this.url = safeGet('ember_srv') || DEFAULT_DUEL_WS;
       }
-    } catch (_) {}
+    } catch (_) {
+      this.url = DEFAULT_DUEL_WS;
+    }
     if (this.url) document.getElementById('srvInp').value = this.url;
     if (navigator.share) document.getElementById('btnShare').classList.remove('hidden');
     this.room = safeGet('ember_room') || '';
