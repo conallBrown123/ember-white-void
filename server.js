@@ -548,11 +548,203 @@ setInterval(() => {
   }
 }, 25000).unref();
 
+// Privacy-friendly live player presence (in-memory only: no cookies, no IPs, no user-agents)
+const SESSION_TTL_MS = 90 * 1000;
+const MAX_SESSIONS = 10000;
+const SERVER_STARTED_AT = Date.now();
+const activeSessions = new Map(); // ephemeral tabId -> { mode, seenAt }
+const VALID_MODES = new Set(['training', 'battlefield', 'duel']);
+let peakOnline = 0;
+let totalSessionsSeen = 0;
+
+function pruneSessions(now) {
+  for (const [sid, info] of activeSessions.entries()) {
+    if (now - info.seenAt > SESSION_TTL_MS) activeSessions.delete(sid);
+  }
+}
+
+function getStatsPayload() {
+  const now = Date.now();
+  pruneSessions(now);
+  const byMode = { training: 0, battlefield: 0, duel: 0 };
+  for (const info of activeSessions.values()) {
+    if (byMode[info.mode] !== undefined) byMode[info.mode]++;
+  }
+  let duelConnected = 0;
+  for (const room of rooms.values()) {
+    for (const p of room.players) if (p.connected) duelConnected++;
+  }
+  const online = activeSessions.size;
+  if (online > peakOnline) peakOnline = online;
+  return {
+    ok: true,
+    online,
+    byMode,
+    duelRooms: rooms.size,
+    duelConnected,
+    peakOnline,
+    totalSessions: totalSessionsSeen,
+    uptimeSec: Math.floor((now - SERVER_STARTED_AT) / 1000),
+    startedAt: new Date(SERVER_STARTED_AT).toISOString(),
+    version: 4,
+    note: 'Anonymous ephemeral counts only (no cookies, IPs, or personal data). Resets when the free server wakes from sleep.',
+  };
+}
+
+function recordPing(sid, mode) {
+  if (typeof sid !== 'string' || !/^p_[a-z0-9]{4,24}$/i.test(sid)) return;
+  const now = Date.now();
+  const cleanMode = VALID_MODES.has(mode) ? mode : 'training';
+  if (!activeSessions.has(sid)) {
+    if (activeSessions.size >= MAX_SESSIONS) pruneSessions(now);
+    if (activeSessions.size >= MAX_SESSIONS) return;
+    totalSessionsSeen++;
+  }
+  activeSessions.set(sid, { mode: cleanMode, seenAt: now });
+  if (activeSessions.size > peakOnline) peakOnline = activeSessions.size;
+}
+
+const STATS_HTML = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>EMBER — Live Stats</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ffffff'/%3E%3Ccircle cx='16' cy='10' r='4' fill='%23111114'/%3E%3Cpath d='M16 14v10M12 28l4-4 4 4M11 19l5-3 5 3' stroke='%23111114' stroke-width='2.4' stroke-linecap='round' fill='none'/%3E%3C/svg%3E" />
+<style>
+  *,*::before,*::after{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(circle at 50% 40%,#fff,#f3f2ee);color:#0f0f12;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,system-ui,sans-serif}
+  .card{width:min(94vw,460px);background:#fff;border:1.5px solid rgba(15,15,18,.14);border-radius:22px;padding:28px;box-shadow:0 20px 55px rgba(0,0,0,.06)}
+  .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+  .brand{font-size:11px;font-weight:800;letter-spacing:.24em;text-transform:uppercase}
+  .dot-wrap{display:flex;align-items:center;gap:6px;font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:rgba(15,15,18,.6)}
+  .dot{width:8px;height:8px;border-radius:50%;background:#16a34a;box-shadow:0 0 0 4px rgba(22,163,74,.14)}
+  .hero{text-align:center;padding:12px 0 22px;border-bottom:1px solid rgba(15,15,18,.1)}
+  .big{font-size:68px;font-weight:900;line-height:1;letter-spacing:-.04em}
+  .lbl{font-size:11px;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:rgba(15,15,18,.5);margin-top:8px}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:20px 0}
+  .stat{background:#f7f7f5;border:1px solid rgba(15,15,18,.08);border-radius:14px;padding:14px 10px;text-align:center}
+  .val{font-size:24px;font-weight:800}
+  .name{font-size:9.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:rgba(15,15,18,.5);margin-top:4px}
+  .meta{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;font-size:12px;color:rgba(15,15,18,.68);margin-bottom:18px}
+  .meta div{background:#fafafa;border:1px solid rgba(15,15,18,.08);border-radius:10px;padding:9px 12px;display:flex;justify-content:space-between}
+  .meta strong{color:#0f0f12}
+  .foot{font-size:11px;line-height:1.45;color:rgba(15,15,18,.48);text-align:center}
+  .actions{display:flex;justify-content:center;gap:8px;margin-top:14px}
+  a,button{appearance:none;border:1px solid rgba(15,15,18,.2);background:#fff;color:#0f0f12;border-radius:999px;padding:8px 14px;font:800 10px/1 inherit;letter-spacing:.12em;text-transform:uppercase;text-decoration:none;cursor:pointer}
+  a.pri{background:#0f0f12;color:#fff;border-color:#0f0f12}
+</style>
+</head>
+<body>
+<main class="card">
+  <div class="top">
+    <div class="brand">EMBER · Live Stats</div>
+    <div class="dot-wrap"><span class="dot" id="dot"></span><span id="status">LIVE</span></div>
+  </div>
+  <div class="hero">
+    <div class="big" id="online">—</div>
+    <div class="lbl">Players Online Right Now</div>
+  </div>
+  <div class="grid">
+    <div class="stat"><div class="val" id="mTrain">0</div><div class="name">Train</div></div>
+    <div class="stat"><div class="val" id="mBattle">0</div><div class="name">Battle</div></div>
+    <div class="stat"><div class="val" id="mDuel">0</div><div class="name">Duel</div></div>
+  </div>
+  <div class="meta">
+    <div><span>Duel Rooms</span><strong id="rooms">0</strong></div>
+    <div><span>Peak Online</span><strong id="peak">0</strong></div>
+    <div><span>Sessions</span><strong id="total">0</strong></div>
+    <div><span>Uptime</span><strong id="uptime">0m</strong></div>
+  </div>
+  <p class="foot">Updates every 5 seconds. Counts anonymous active tabs only — no cookies, IPs, or personal data. Counters reset when the free Render server wakes from sleep.</p>
+  <div class="actions">
+    <a class="pri" href="https://conallbrown123.github.io/ember-white-void/">Open Game</a>
+    <button onclick="load()">Refresh</button>
+  </div>
+</main>
+<script>
+function fmtUp(s){const h=Math.floor(s/3600),m=Math.floor((s%3600)/60),sec=s%60;return h?h+'h '+m+'m':m?m+'m '+sec+'s':sec+'s';}
+async function load(){
+  try{
+    const r=await fetch('/stats.json',{cache:'no-store'});
+    const d=await r.json();
+    document.getElementById('online').textContent=d.online;
+    document.getElementById('mTrain').textContent=d.byMode.training;
+    document.getElementById('mBattle').textContent=d.byMode.battlefield;
+    document.getElementById('mDuel').textContent=Math.max(d.byMode.duel,d.duelConnected);
+    document.getElementById('rooms').textContent=d.duelRooms;
+    document.getElementById('peak').textContent=d.peakOnline;
+    document.getElementById('total').textContent=d.totalSessions;
+    document.getElementById('uptime').textContent=fmtUp(d.uptimeSec);
+    document.getElementById('status').textContent='LIVE';
+    document.getElementById('dot').style.background='#16a34a';
+  }catch(_){
+    document.getElementById('status').textContent='RETRYING';
+    document.getElementById('dot').style.background='#ea580c';
+  }
+}
+load();setInterval(load,5000);
+</script>
+</body>
+</html>`;
+
+setInterval(() => pruneSessions(Date.now()), 30000).unref();
+
 const server = http.createServer((req, res) => {
-  const pathname = (req.url || '/').split('?')[0];
+  const fullUrl = new URL(req.url || '/', 'http://localhost');
+  const pathname = fullUrl.pathname;
+  const cors = {
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    'Cache-Control': 'no-store',
+  };
+
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, cors);
+    return res.end();
+  }
   if (pathname === '/health') {
-    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-    return res.end(req.method === 'HEAD' ? undefined : JSON.stringify({ ok: true, rooms: rooms.size, version: 4 }));
+    const st = getStatsPayload();
+    res.writeHead(200, { 'Content-Type': 'application/json', ...cors });
+    return res.end(req.method === 'HEAD' ? undefined : JSON.stringify({ ok: true, rooms: st.duelRooms, online: st.online, duelConnected: st.duelConnected, version: 4 }));
+  }
+  if (pathname === '/stats.json') {
+    res.writeHead(200, { 'Content-Type': 'application/json', ...cors });
+    return res.end(req.method === 'HEAD' ? undefined : JSON.stringify(getStatsPayload()));
+  }
+  if (pathname === '/stats') {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end(req.method === 'HEAD' ? undefined : STATS_HTML);
+  }
+  if (pathname === '/ping') {
+    const sid = fullUrl.searchParams.get('s');
+    const mode = fullUrl.searchParams.get('m');
+    if (sid) {
+      recordPing(sid, mode);
+      res.writeHead(200, { 'Content-Type': 'application/json', ...cors });
+      return res.end(JSON.stringify({ ok: true, online: activeSessions.size }));
+    }
+    let body = '';
+    req.on('data', c => { if (body.length < 512) body += c; });
+    req.on('end', () => {
+      try { const j = JSON.parse(body || '{}'); recordPing(j.s, j.m); } catch (_) {}
+      res.writeHead(200, { 'Content-Type': 'application/json', ...cors });
+      res.end(JSON.stringify({ ok: true, online: activeSessions.size }));
+    });
+    return;
+  }
+  if (pathname === '/bye') {
+    const sid = fullUrl.searchParams.get('s');
+    if (sid) activeSessions.delete(sid);
+    let body = '';
+    req.on('data', c => { if (body.length < 512) body += c; });
+    req.on('end', () => {
+      try { const j = JSON.parse(body || '{}'); if (j.s) activeSessions.delete(j.s); } catch (_) {}
+      res.writeHead(204, cors);
+      res.end();
+    });
+    return;
   }
   fs.readFile(INDEX_PATH, (err, data) => {
     if (err) { res.writeHead(500); return res.end('index.html not found'); }

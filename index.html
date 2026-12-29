@@ -2802,6 +2802,7 @@ function setMode(m, skipModal) {
   else if (m === 'battlefield') { S.score = 0; spawnWave(1); document.getElementById('duelModal').classList.add('hidden'); }
   else if (m === 'duel' && !skipModal) { document.getElementById('duelModal').classList.remove('hidden'); if (Net.status === 'offline' && Net.url) Net.connect(Net.url, !!Net.room); }
   Net.ui();
+  if (typeof Presence !== 'undefined') Presence.ping();
 }
 
 bindMv('btnL', 'l'); bindMv('btnR', 'r'); bindMv('btnJ', 'j');
@@ -2939,7 +2940,38 @@ function loop(ts) {
   requestAnimationFrame(loop);
 }
 
-resize(); setEl('fire'); Net.init(); requestAnimationFrame(loop);
+// Anonymous live presence (RAM-only tab ID: no cookies, no storage, no IPs, never blocks gameplay)
+const Presence = {
+  sid: 'p_' + Math.random().toString(36).slice(2, 12),
+  base() {
+    try {
+      if ((location.protocol === 'http:' || location.protocol === 'https:') && location.hostname && !location.hostname.endsWith('.github.io')) return location.origin;
+    } catch (_) {}
+    return 'https://ember-white-void.onrender.com';
+  },
+  ping() {
+    try {
+      if (document.hidden || typeof fetch !== 'function') return;
+      const url = `${this.base()}/ping?s=${encodeURIComponent(this.sid)}&m=${encodeURIComponent(S.mode)}`;
+      fetch(url, { method: 'GET', mode: 'cors', keepalive: true }).catch(() => {});
+    } catch (_) {}
+  },
+  bye() {
+    try {
+      const url = `${this.base()}/bye?s=${encodeURIComponent(this.sid)}`;
+      if (navigator.sendBeacon) navigator.sendBeacon(url);
+      else if (typeof fetch === 'function') fetch(url, { method: 'POST', mode: 'cors', keepalive: true }).catch(() => {});
+    } catch (_) {}
+  },
+  init() {
+    this.ping();
+    setInterval(() => this.ping(), 30000);
+    addEventListener('pagehide', () => this.bye());
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) this.ping(); });
+  },
+};
+
+resize(); setEl('fire'); Net.init(); Presence.init(); requestAnimationFrame(loop);
 window.__EMBER_V3__ = { S, setMode, setEl, startAct, relAct, tickFixed, Net };
 window.__EMBER_V4__ = window.__EMBER_V3__;
 })();
