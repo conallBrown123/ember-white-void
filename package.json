@@ -1,0 +1,12 @@
+{
+  "name": "ember-white-void",
+  "version": "4.0.0",
+  "description": "Minimalist 2D elemental-bending browser game with zero-dependency WebSocket PvP duel server.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
