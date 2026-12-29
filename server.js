@@ -537,6 +537,8 @@ setInterval(() => {
 }, TICK_MS);
 
 // HTTP server
+const MAX_WS_PAYLOAD = 65536; // 64 KB guard against malformed frames
+
 const openSockets = new Set();
 setInterval(() => {
   const ping = wsEncodeControl(0x09, Buffer.from('hb'));
@@ -549,7 +551,7 @@ setInterval(() => {
 const server = http.createServer((req, res) => {
   const pathname = (req.url || '/').split('?')[0];
   if (pathname === '/health') {
-    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     return res.end(req.method === 'HEAD' ? undefined : JSON.stringify({ ok: true, rooms: rooms.size, version: 4 }));
   }
   fs.readFile(INDEX_PATH, (err, data) => {
@@ -559,39 +561,50 @@ const server = http.createServer((req, res) => {
   });
 });
 
+// Prevent sporadic 502 Bad Gateway behind Cloudflare/Render keep-alive pools (Node default is 5s)
+server.keepAliveTimeout = 65000;
+server.headersTimeout = 66000;
+
 // RFC 6455 WebSocket upgrade
 server.on('upgrade', (req, socket) => {
   const key = req.headers['sec-websocket-key'];
   if (!key) return socket.destroy();
   const accept = crypto.createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
-  socket.write(
-    'HTTP/1.1 101 Switching Protocols\r\n' +
-    'Upgrade: websocket\r\nConnection: Upgrade\r\n' +
-    `Sec-WebSocket-Accept: ${accept}\r\n\r\n`
-  );
+  try {
+    socket.write(
+      'HTTP/1.1 101 Switching Protocols\r\n' +
+      'Upgrade: websocket\r\nConnection: Upgrade\r\n' +
+      `Sec-WebSocket-Accept: ${accept}\r\n\r\n`
+    );
+  } catch (_) { return socket.destroy(); }
 
   openSockets.add(socket);
   const client = { socket, cred: null, roomCode: null };
   let buffer = Buffer.alloc(0);
 
   socket.on('data', (chunk) => {
-    buffer = Buffer.concat([buffer, chunk]);
-    while (buffer.length >= 2) {
-      const b0 = buffer[0], b1 = buffer[1];
-      const opcode = b0 & 0x0f, masked = (b1 & 0x80) !== 0;
-      let len = b1 & 0x7f, offset = 2;
-      if (len === 126) { if (buffer.length < 4) return; len = buffer.readUInt16BE(2); offset = 4; }
-      else if (len === 127) { if (buffer.length < 10) return; len = Number(buffer.readBigUInt64BE(2)); offset = 10; }
-      const maskLen = masked ? 4 : 0;
-      if (buffer.length < offset + maskLen + len) return;
-      const mask = masked ? buffer.subarray(offset, offset + 4) : null;
-      const payload = Buffer.from(buffer.subarray(offset + maskLen, offset + maskLen + len));
-      buffer = buffer.subarray(offset + maskLen + len);
-      if (masked && mask) for (let i = 0; i < payload.length; i++) payload[i] ^= mask[i & 3];
-      if (opcode === 0x08) { try { socket.end(wsEncodeControl(0x08)); } catch (_) {} return; }
-      if (opcode === 0x09) { try { socket.write(wsEncodeControl(0x0a, payload)); } catch (_) {} continue; }
-      if (opcode === 0x0a) continue; // pong
-      if (opcode === 0x01) { try { handleClientMsg(client, JSON.parse(payload.toString('utf8'))); } catch (_) {} }
+    try {
+      buffer = Buffer.concat([buffer, chunk]);
+      while (buffer.length >= 2) {
+        const b0 = buffer[0], b1 = buffer[1];
+        const opcode = b0 & 0x0f, masked = (b1 & 0x80) !== 0;
+        let len = b1 & 0x7f, offset = 2;
+        if (len === 126) { if (buffer.length < 4) return; len = buffer.readUInt16BE(2); offset = 4; }
+        else if (len === 127) { if (buffer.length < 10) return; len = Number(buffer.readBigUInt64BE(2)); offset = 10; }
+        if (len < 0 || len > MAX_WS_PAYLOAD) { try { socket.destroy(); } catch (_) {} return; }
+        const maskLen = masked ? 4 : 0;
+        if (buffer.length < offset + maskLen + len) return;
+        const mask = masked ? buffer.subarray(offset, offset + 4) : null;
+        const payload = Buffer.from(buffer.subarray(offset + maskLen, offset + maskLen + len));
+        buffer = buffer.subarray(offset + maskLen + len);
+        if (masked && mask) for (let i = 0; i < payload.length; i++) payload[i] ^= mask[i & 3];
+        if (opcode === 0x08) { try { socket.end(wsEncodeControl(0x08)); } catch (_) {} return; }
+        if (opcode === 0x09) { try { socket.write(wsEncodeControl(0x0a, payload)); } catch (_) {} continue; }
+        if (opcode === 0x0a) continue; // pong
+        if (opcode === 0x01) { try { handleClientMsg(client, JSON.parse(payload.toString('utf8'))); } catch (_) {} }
+      }
+    } catch (_) {
+      try { socket.destroy(); } catch (__) {}
     }
   });
 
@@ -618,6 +631,13 @@ server.on('upgrade', (req, socket) => {
   };
   socket.on('close', onClose);
   socket.on('error', onClose);
+});
+
+process.on('uncaughtException', (err) => {
+  console.error('uncaughtException:', err && err.message ? err.message : err);
+});
+process.on('unhandledRejection', (err) => {
+  console.error('unhandledRejection:', err);
 });
 
 server.listen(PORT, '0.0.0.0', () => {

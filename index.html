@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
-<title>EMBER — White Void v3</title>
+<title>EMBER — White Void v4</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ffffff'/%3E%3Ccircle cx='16' cy='10' r='4' fill='%23111114'/%3E%3Cpath d='M16 14v10M12 28l4-4 4 4M11 19l5-3 5 3' stroke='%23111114' stroke-width='2.4' stroke-linecap='round' fill='none'/%3E%3C/svg%3E" />
 <style>
   *, *::before, *::after {
@@ -2325,13 +2325,24 @@ const Net = {
           this.status = 'reconnecting';
           this.retryT = Math.min(8, 1.5 * Math.pow(1.6, this.retryN++));
           this.note('Disconnected — reconnecting to ' + this.room + ' without losing your slot…', 'err');
+        } else if (this.retryN < 6 && this.url.includes('onrender.com')) {
+          this.status = 'reconnecting';
+          this.retryT = Math.min(6, 2 + this.retryN * 1.2);
+          this.retryN++;
+          this.note(`Waking up duel server (attempt ${this.retryN}/6 — free tier can take ~30–60s)…`, '');
         } else {
           this.status = 'offline';
-          this.note('Server unreachable here. Run server.js locally for live PvP (Train & Battle work offline).', '');
+          this.note('Could not reach duel server right now. Train & Battle still work offline.', 'err');
         }
         this.ui();
       };
-      ws.onerror = () => this.note('Could not reach ' + u + '. No bots are disguised as live players.', 'err');
+      ws.onerror = () => {
+        if (this.url.includes('onrender.com') && this.retryN < 6) {
+          this.note('Waking up duel server (free tier can take ~30–60s)…', '');
+        } else {
+          this.note('Could not reach ' + u + '. No bots are disguised as live players.', 'err');
+        }
+      };
     } catch (_) { this.status = 'offline'; this.note('Blocked or invalid URL.', 'err'); this.ui(); }
   },
   close(silent) {
@@ -2809,12 +2820,18 @@ document.getElementById('btnJoin').onclick = () => Net.send({ type: 'join_room',
 document.getElementById('btnReady').onclick = () => Net.send({ type: 'ready', ready: !Net.ready, element: S.player.element });
 document.getElementById('btnLeave').onclick = () => { Net.send({ type: 'leave_room' }); Net.room = ''; Net.phase = 'lobby'; Net.ready = false; safeDel('ember_room'); S.opp = null; Net.ui(); };
 document.getElementById('btnCopyCode').onclick = () => { try { navigator.clipboard?.writeText(Net.room); } catch (_) {} Net.note('Copied room code ' + Net.room + '.', 'ok'); };
+function inviteUrl() {
+  const base = location.hostname.endsWith('.onrender.com') || location.hostname.endsWith('.github.io')
+    ? 'https://conallbrown123.github.io/ember-white-void/'
+    : `${location.origin}${location.pathname}`;
+  return `${base}?room=${Net.room}`;
+}
 document.getElementById('btnCopyLink').onclick = () => {
-  try { const u = `${location.origin}${location.pathname}?room=${Net.room}`; navigator.clipboard?.writeText(u); Net.note('Copied invite link (private reconnect token excluded).', 'ok'); }
+  try { navigator.clipboard?.writeText(inviteUrl()); Net.note('Copied fast invite link (private reconnect token excluded).', 'ok'); }
   catch (_) { Net.note('Share code: ' + Net.room, 'ok'); }
 };
 document.getElementById('btnShare').onclick = () => {
-  try { navigator.share?.({ title: 'EMBER — White Void Duel', text: `Join my duel room: ${Net.room}`, url: `${location.origin}${location.pathname}?room=${Net.room}` }).catch(() => {}); } catch (_) {}
+  try { navigator.share?.({ title: 'EMBER — White Void Duel', text: `Join my duel room: ${Net.room}`, url: inviteUrl() }).catch(() => {}); } catch (_) {}
 };
 
 const keys = {};
