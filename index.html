@@ -584,15 +584,21 @@ class AirField {
     this.div = new Float32Array(this.N);
     this.p = new Float32Array(this.N);
     this.solid = new Uint8Array(this.N);
+    this.fireTeam = new Uint8Array(this.N);
+    this.fireTeam2 = new Uint8Array(this.N);
+    this.airTeam = new Uint8Array(this.N);
+    this.airTeam2 = new Uint8Array(this.N);
     this.hasFire = false;
     this.hasAir = false;
   }
   clear() {
     this.u.fill(0); this.v.fill(0); this.temp.fill(0); this.fuel.fill(0);
-    this.smoke.fill(0); this.p.fill(0); this.hasFire = false; this.hasAir = false;
+    this.smoke.fill(0); this.p.fill(0); this.fireTeam.fill(0); this.airTeam.fill(0);
+    this.hasFire = false; this.hasAir = false;
   }
   inject(wx, wy, rad, dvx, dvy, swirl) {
     const nx = this.nx, ny = this.ny, cw = this.cw, ch = this.ch;
+    const tc = (typeof S !== 'undefined' && S.curSrc) ? S.curSrc.teamCode : 0;
     const iMin = Math.max(1, Math.floor((wx - rad - this.x0) / cw));
     const iMax = Math.min(nx - 2, Math.ceil((wx + rad - this.x0) / cw));
     const jMin = Math.max(1, Math.floor((wy - rad - this.y0) / ch));
@@ -612,12 +618,14 @@ class AirField {
           this.u[k] = clamp(this.u[k] + (-dy / d) * swirl * w, -1200, 1200);
           this.v[k] = clamp(this.v[k] + (dx / d) * swirl * w, -1200, 1200);
         }
+        if (tc && w > 0.08) this.airTeam[k] = tc;
       }
     }
     this.hasAir = true;
   }
   injectFire(wx, wy, rad, dvx, dvy, fuelAmt, tempAmt, swirl) {
     const nx = this.nx, ny = this.ny, cw = this.cw, ch = this.ch;
+    const tc = (typeof S !== 'undefined' && S.curSrc) ? S.curSrc.teamCode : 0;
     const iMin = Math.max(1, Math.floor((wx - rad - this.x0) / cw));
     const iMax = Math.min(nx - 2, Math.ceil((wx + rad - this.x0) / cw));
     const jMin = Math.max(1, Math.floor((wy - rad - this.y0) / ch));
@@ -640,6 +648,7 @@ class AirField {
         }
         this.fuel[k] = Math.min(1.6, this.fuel[k] + fuelAmt * w);
         this.temp[k] = Math.min(1.5, this.temp[k] + tempAmt * w);
+        if (tc && w > 0.08) this.fireTeam[k] = tc;
       }
     }
     this.hasFire = true; this.hasAir = true;
@@ -789,11 +798,12 @@ class AirField {
     const dcx = dt / this.cw, dcy = dt / this.ch;
     const dampV = Math.pow(0.985, dt * 60);
     const u2 = this.u2, v2 = this.v2, t2 = this.temp2, f2 = this.fuel2, s2 = this.smoke2;
+    const ft = this.fireTeam, ft2 = this.fireTeam2, at = this.airTeam, at2 = this.airTeam2;
     for (let j = 1; j < ny - 1; j++) {
       const r = j * nx;
       for (let i = 1; i < nx - 1; i++) {
         const k = r + i;
-        if (solid[k]) { u2[k] = 0; v2[k] = 0; t2[k] = 0; f2[k] = 0; s2[k] = 0; continue; }
+        if (solid[k]) { u2[k] = 0; v2[k] = 0; t2[k] = 0; f2[k] = 0; s2[k] = 0; ft2[k] = 0; at2[k] = 0; continue; }
         const bx = i - u[k] * dcx, by = j - v[k] * dcy;
         const nu = this.sampleField(u, bx, by) * dampV;
         const nv = this.sampleField(v, bx, by) * dampV;
@@ -802,13 +812,19 @@ class AirField {
         const nf = this.sampleField(fuel, bx, by);
         t2[k] = nt; f2[k] = nf;
         s2[k] = this.sampleField(smoke, bx, by);
+        const bi = clamp(Math.round(bx), 1, nx - 2), bj = clamp(Math.round(by), 1, ny - 2);
+        const bk = bj * nx + bi;
+        ft2[k] = nt > 0.05 ? (ft[bk] || ft[k]) : 0;
+        const sp = Math.abs(nu) + Math.abs(nv);
+        at2[k] = sp > 35 ? (at[bk] || at[k]) : 0;
         if (nt > maxT) maxT = nt;
-        const sp = Math.abs(nu) + Math.abs(nv); if (sp > maxV) maxV = sp;
+        if (sp > maxV) maxV = sp;
       }
     }
     this.u = u2; this.u2 = u; this.v = v2; this.v2 = v;
     this.temp = t2; this.temp2 = temp; this.fuel = f2; this.fuel2 = fuel;
     this.smoke = s2; this.smoke2 = smoke;
+    this.fireTeam = ft2; this.fireTeam2 = ft; this.airTeam = at2; this.airTeam2 = at;
     this.hasFire = maxT > 0.015;
     this.hasAir = maxV > 3.0 || this.hasFire;
   }
@@ -1145,17 +1161,21 @@ class VFX {
   }
   water(x, y, vx, vy, r, life, freeze) {
     if (this.liquid.length > 320) this.liquid.shift();
+    const src = (typeof S !== 'undefined' && S.curSrc) ? S.curSrc : { owner: 'local', team: 'player', roundId: 1 };
     this.liquid.push({
       x, y, px: x, py: y, vx, vy, r: r || rand(5.5, 8.5), life: 0, maxLife: life || rand(1.1, 2.2),
       freeze: freeze || 0, freezing: false, pooled: false, rot: rand(0, 6.28), vr: rand(-4, 4),
+      owner: src.owner || 'local', team: src.team || 'none', roundId: src.roundId || 1,
       hist: [{ x, y }],
     });
   }
   magma(x, y, vx, vy, r, life) {
     if (this.lava.length > 200) this.lava.shift();
+    const src = (typeof S !== 'undefined' && S.curSrc) ? S.curSrc : { owner: 'local', team: 'player', roundId: 1 };
     this.lava.push({
       x, y, px: x, py: y, vx, vy, r: r || rand(7.5, 11.5), life: 0, maxLife: life || rand(2.2, 4.0),
       temp: 1.0, shear: 0.4, crustAng: rand(0, Math.PI * 2), crustFrac: rand(0.32, 0.62), seed: rand(0, 100),
+      owner: src.owner || 'local', team: src.team || 'none', roundId: src.roundId || 1,
       hist: [{ x, y }],
     });
   }
@@ -1338,12 +1358,23 @@ class VFX {
         else { w.vy = 0; w.vx *= 0.89; w.pooled = w.freeze < 0.5; }
       }
       w.x = clamp(w.x, 12, WORLD_W - 12);
-      if (S.mode === 'training' && !S.bag.dead) {
-        const b = S.bag.hurtbox();
-        if (w.x > b.x - 2 && w.x < b.x + b.w + 2 && w.y > b.y - 2 && w.y < b.y + b.h + 2) {
-          S.bag.av += clamp(w.vx * 0.00045, -0.14, 0.14);
-          w.vx = -w.vx * 0.22 + rand(-70, 70); w.vy -= rand(60, 160);
-          w.x = w.px < b.x + b.w * 0.5 ? b.x - 3 : b.x + b.w + 3;
+      if (w.roundId === S.roundId && w.team !== 'none') {
+        const spdW = Math.hypot(w.vx, w.vy);
+        const pad = w.r * 0.65;
+        for (const t of targets({ id: w.owner, team: w.team })) {
+          const b = t.hurtbox();
+          if (w.x > b.x - pad && w.x < b.x + b.w + pad && w.y > b.y - pad && w.y < b.y + b.h + pad) {
+            const ivx = w.vx;
+            if (t === S.bag) S.bag.av += clamp(ivx * 0.0005, -0.16, 0.16);
+            w.vx = -w.vx * 0.22 + rand(-70, 70); w.vy -= rand(60, 160);
+            w.x = w.px < b.x + b.w * 0.5 ? b.x - pad - 1 : b.x + b.w + pad + 1;
+            if (spdW > 65 || w.freeze > 0.35) {
+              const isIce = w.freeze > 0.45;
+              const pushDir = Math.sign(ivx || (t.x - w.px) || 1);
+              tryElHit(t, isIce ? 'ice' : 'water', isIce ? 8 : 6, pushDir * (isIce ? 120 : 88), -22, w.owner, isIce ? 0.22 : 0.20, isIce ? { slow: 1.4 } : undefined);
+            }
+            break;
+          }
         }
       }
       if (w.hist) { w.hist.push({ x: w.x, y: w.y }); if (w.hist.length > 5) w.hist.shift(); }
@@ -1390,14 +1421,27 @@ class VFX {
         l.vx *= lerp(0.74, 0.9, l.temp);
       }
       l.x = clamp(l.x, 12, WORLD_W - 12);
-      if (S.mode === 'training' && !S.bag.dead) {
-        const b = S.bag.hurtbox();
-        if (l.x > b.x - 2 && l.x < b.x + b.w + 2 && l.y > b.y - 2 && l.y < b.y + b.h + 2) {
-          l.shear = 1.5; l.vx = -l.vx * 0.18 + rand(-40, 40); l.vy -= rand(20, 90);
-          l.x = l.px < b.x + b.w * 0.5 ? b.x - 3 : b.x + b.w + 3;
+      if (l.roundId === S.roundId && l.team !== 'none') {
+        const pad = l.r * 0.7;
+        for (const t of targets({ id: l.owner, team: l.team })) {
+          const b = t.hurtbox();
+          if (l.x > b.x - pad && l.x < b.x + b.w + pad && l.y > b.y - pad && l.y < b.y + b.h + pad) {
+            const ivx = l.vx;
+            l.shear = 1.5; l.vx = -l.vx * 0.18 + rand(-40, 40); l.vy -= rand(20, 90);
+            l.x = l.px < b.x + b.w * 0.5 ? b.x - pad - 1 : b.x + b.w + pad + 1;
+            if (l.temp > 0.24) {
+              const pushDir = Math.sign(ivx || (t.x - l.px) || 1);
+              tryElHit(t, 'lava', Math.round(6 + l.temp * 5), pushDir * 110, -28, l.owner, 0.22, { burn: 2.2 });
+            }
+            break;
+          }
         }
       }
-      if (Math.random() < 0.018 && l.temp > 0.35) this.air.injectFire(l.x, l.y - 6, 16, rand(-15, 15), -65, 0.04, 0.14, 0);
+      if (Math.random() < 0.018 && l.temp > 0.35) {
+        const prevSrc = S.curSrc; S.curSrc = _NO_SRC;
+        this.air.injectFire(l.x, l.y - 6, 16, rand(-15, 15), -65, 0.04, 0.14, 0);
+        S.curSrc = prevSrc;
+      }
     }
 
     // 6. Rigid parent-derived debris (Earth rocks / Ice shards melting back into SPH water!)
@@ -2076,12 +2120,16 @@ class HeavyBag {
     this.hx = x; this.ay = 64; this.rope = 178; this.w = 56; this.h = 148;
     this.ang = 0; this.av = 0; this.hp = BAG_MAX_HP; this.maxHp = BAG_MAX_HP;
     this.dead = false; this.resp = 0; this.flash = 0; this.burn = 0; this.slow = 0;
+    this.elCd = { fire: 0, water: 0, ice: 0, lava: 0, air: 0, burn: 0 };
+    this.spawnSafe = 0;
     this.marks = []; this.hits = 0; this.team = 'bag'; this.id = 'bag'; this.gen = 1;
     this.sync();
   }
   reset() {
     this.ang = 0; this.av = 0; this.hp = this.maxHp; this.dead = false; this.resp = 0;
     this.flash = 0; this.burn = 0; this.slow = 0; this.marks = []; this.hits = 0;
+    this.elCd = { fire: 0, water: 0, ice: 0, lava: 0, air: 0, burn: 0 };
+    this.spawnSafe = 0.35; // Brief immunity so residual effects from the destroyed bag can't insta-hit the new one
     this.gen++; // Old attacks & residual flames cannot hit this replacement!
     this.sync();
   }
@@ -2111,13 +2159,23 @@ class HeavyBag {
   }
   update(dt) {
     if (this.dead) { this.resp -= dt; if (this.resp <= 0) { this.reset(); S.vfx.accent(this.hx, 300, 18, 86, 1, 1, 0.36, 'rgba(15,15,18,0.32)', false); } return; }
+    if (this.spawnSafe > 0) this.spawnSafe = Math.max(0, this.spawnSafe - dt);
+    if (this.elCd) for (const k in this.elCd) if (this.elCd[k] > 0) this.elCd[k] = Math.max(0, this.elCd[k] - dt);
     this.av += (-16.5 * Math.sin(this.ang) - 3.0 * this.av) * dt;
     this.ang = clamp(this.ang + this.av * dt, -0.78, 0.78);
     this.flash = Math.max(0, this.flash - dt); this.slow = Math.max(0, this.slow - dt);
     if (this.burn > 0) {
       this.burn -= dt;
+      if (this.elCd.burn <= 0 && this.spawnSafe <= 0) {
+        this.elCd.burn = 0.45;
+        this.dmg(3, 0, 0, 'fire', 'burn');
+      }
       const cy = this.ay + Math.cos(this.ang) * (this.rope + this.h * 0.5);
-      if (Math.random() < 0.45) S.vfx.flame(this.x + rand(-20, 20), cy + rand(-38, 28), rand(-18, 18), -rand(55, 130), rand(7, 13), 0.32, 0.9);
+      if (Math.random() < 0.45) {
+        const prevSrc = S.curSrc; S.curSrc = _NO_SRC;
+        S.vfx.flame(this.x + rand(-20, 20), cy + rand(-38, 28), rand(-18, 18), -rand(55, 130), rand(7, 13), 0.32, 0.9);
+        S.curSrc = prevSrc;
+      }
     }
     this.sync();
   }
@@ -2787,6 +2845,9 @@ function poseAction(f, a) {
 /* ============================================================================
    GAME STATE & TARGET / ROUND AUTHORIZATION
    ============================================================================ */
+const _NO_SRC = { owner: '', team: 'none', teamCode: 0, roundId: 0 };
+const teamCode = (team) => team === 'player' ? 1 : (team === 'enemy' || team === 'opponent') ? 2 : 0;
+
 const S = {
   mode: 'training', time: 0, shake: 0, hitstop: 0, camX: 600,
   slowMo: false, roundId: 1,
@@ -2798,7 +2859,96 @@ const S = {
   wave: 1, score: 0, waveT: 0, duelScore: [0, 0],
   inp: { l: false, r: false, j: false }, ptrs: new Map(), held: new Set(),
   castBudgets: new Map(), // castId -> { targetKey -> totalDmgApplied }
+  curSrc: _NO_SRC,
 };
+
+function tryElHit(t, el, dmg, kbX, kbY, owner, rate, opts) {
+  if (!t || t.dead || (t.spawnSafe && t.spawnSafe > 0)) return false;
+  if (!t.elCd) t.elCd = { fire: 0, water: 0, ice: 0, lava: 0, air: 0, burn: 0 };
+  if (t.elCd[el] > 0) return false;
+  t.elCd[el] = rate;
+  t.dmg(dmg, kbX, kbY, el, owner, opts);
+  return true;
+}
+
+// Direct physical contact check between the LIVE Navier-Stokes Fire/Air fields and target hurtboxes!
+// Hits trigger ONLY when visible flame/wind actually touches the bag, enemy, or player,
+// rate-limited cleanly per target (Fire ~4.5/s, Air ~4/s) with zero self-damage.
+function stepElementContacts(dt) {
+  const air = S.vfx.air;
+  if (!air.hasFire && !air.hasAir) return;
+  const list = [];
+  if (S.mode === 'training') { if (!S.bag.dead) list.push(S.bag); }
+  else if (S.mode === 'battlefield') {
+    if (!S.player.dead) list.push(S.player);
+    for (const e of S.enemies) if (!e.dead) list.push(e);
+  } else if (S.mode === 'duel') {
+    if (!S.player.dead) list.push(S.player);
+    if (S.opp && !S.opp.dead) list.push(S.opp);
+  }
+  if (!list.length) return;
+
+  const nx = air.nx, ny = air.ny, cw = air.cw, ch = air.ch;
+  const x0 = air.x0, y0 = air.y0;
+  for (let ti = 0; ti < list.length; ti++) {
+    const t = list[ti];
+    if (t.spawnSafe && t.spawnSafe > 0) continue;
+    const myTc = t === S.bag ? 3 : teamCode(t.team); // bag (3) is damaged by player (1)
+    const b = t.hurtbox();
+    // Expand sample region by ~1 grid cell so solid-mask boundary edges register the exact moment flame/wind touches!
+    const bx0 = b.x - 12, bx1 = b.x + b.w + 12;
+    const by0 = b.y - 10, by1 = b.y + b.h + 10;
+
+    let maxT = 0, fireU = 0, fireHits = 0;
+    let maxSpd = 0, airU = 0, airV = 0, airHits = 0;
+
+    for (let sy = 0; sy < 5; sy++) {
+      const wy = lerp(by0, by1, sy / 4);
+      const j = clamp(Math.floor((wy - y0) / ch), 1, ny - 2);
+      const r = j * nx;
+      for (let sx = 0; sx < 3; sx++) {
+        const wx = lerp(bx0, bx1, sx / 2);
+        const i = clamp(Math.floor((wx - x0) / cw), 1, nx - 2);
+        const k = r + i;
+        if (air.hasFire) {
+          const temp = air.temp[k];
+          const ftc = air.fireTeam[k];
+          if (temp >= 0.135 && ftc !== 0 && ftc !== myTc && (myTc !== 3 || ftc === 1)) {
+            if (temp > maxT) maxT = temp;
+            fireU += air.u[k]; fireHits++;
+          }
+        }
+        if (air.hasAir && air.temp[k] < 0.135) {
+          const atc = air.airTeam[k];
+          if (atc !== 0 && atc !== myTc && (myTc !== 3 || atc === 1)) {
+            const u = air.u[k], v = air.v[k];
+            const spd = Math.hypot(u, v);
+            if (spd >= 155) {
+              if (spd > maxSpd) maxSpd = spd;
+              airU += u; airV += v; airHits++;
+            }
+          }
+        }
+      }
+    }
+
+    if (fireHits > 0) {
+      const avgU = fireU / fireHits;
+      const pushDir = Math.sign(avgU || (t.x - S.player.x) || 1);
+      tryElHit(t, 'fire', Math.round(5 + clamp(maxT, 0, 1.2) * 5), pushDir * 82, -16, myTc === 1 ? 'enemy' : 'local', 0.22, { burn: 1.8 });
+    }
+    if (airHits > 0) {
+      const avgU = airU / airHits, avgV = airV / airHits;
+      if (t === S.bag) S.bag.av += clamp(avgU * 0.0024, -0.32, 0.32) * dt * 60;
+      else if (t.vx !== undefined) t.vx += avgU * 0.22 * dt;
+      if (maxSpd >= 165) {
+        const pushX = clamp(avgU * 0.32, -240, 240);
+        const pushY = clamp(avgV * 0.20, -140, 40);
+        tryElHit(t, 'air', Math.round(4 + clamp((maxSpd - 165) / 260, 0, 1) * 5), pushX || (Math.sign(t.x - S.player.x) * 110), pushY, myTc === 1 ? 'enemy' : 'local', 0.25);
+      }
+    }
+  }
+}
 
 function targets(a) {
   const o = [];
@@ -3533,13 +3683,21 @@ function stepFighter(f, dt, mDir, jp) {
   if (f.dead) return;
   for (const k in f.cd) f.cd[k] = Math.max(0, f.cd[k] - dt);
   for (const k in f.sigCd) f.sigCd[k] = Math.max(0, f.sigCd[k] - dt);
+  if (f.spawnSafe > 0) f.spawnSafe = Math.max(0, f.spawnSafe - dt);
+  if (f.elCd) for (const k in f.elCd) if (f.elCd[k] > 0) f.elCd[k] = Math.max(0, f.elCd[k] - dt);
   f.hitFlash = Math.max(0, f.hitFlash - dt); f.stun = Math.max(0, f.stun - dt);
   f.slow = Math.max(0, f.slow - dt);
   if (f.comboT > 0 && (f.comboT -= dt) <= 0) f.comboStep = 0;
   if (f.skyfallWin > 0) f.skyfallWin = Math.max(0, f.skyfallWin - dt);
   if (f.burn > 0) {
     f.burn -= dt; f.burnT -= dt;
-    if (f.burnT <= 0) { f.burnT = 0.55; if (f.hp > 4) f.hp -= 3; S.vfx.flame(f.x + rand(-12, 12), f.y - rand(40, 100), rand(-18, 18), -90, 9, 0.28, 0.8); }
+    if (f.burnT <= 0) {
+      f.burnT = 0.55;
+      if (f.hp > 4 && !(S.mode === 'duel' && Net.status === 'live')) f.hp -= 3;
+      const prevSrc = S.curSrc; S.curSrc = _NO_SRC;
+      S.vfx.flame(f.x + rand(-12, 12), f.y - rand(40, 100), rand(-18, 18), -90, 9, 0.28, 0.8);
+      S.curSrc = prevSrc;
+    }
   }
   if (f.team === 'player' && f.stun <= 0) {
     const lock = f.action && f.action.stage === 'control' && (f.action.def.mode === 'hold' || f.action.id === 'e_barrage' || f.action.id === 'e_shard');
@@ -3548,7 +3706,10 @@ function stepFighter(f, dt, mDir, jp) {
     f.vx = expL(f.vx, mDir * spd, f.onGround ? 14 : 8, dt);
     if (jp && f.onGround) { f.vy = -660; f.onGround = false; f.skyfallUsed = false; S.vfx.accent(f.x, GROUND_Y, 10, 38, 1, 0.25, 0.2, 'rgba(15,15,18,0.2)', false); }
   }
+  const prevSrc = S.curSrc;
+  S.curSrc = { owner: f.id, team: f.team, teamCode: teamCode(f.team), roundId: S.roundId };
   updateAct(f, dt);
+  S.curSrc = prevSrc;
 
   const wasGround = f.onGround;
   const landVy = f.vy;
@@ -3674,6 +3835,7 @@ function stepWorld(dt) {
 
   for (let i = S.effects.length - 1; i >= 0; i--) {
     const e = S.effects[i]; e.life += dt; if (e.life >= e.max) { S.effects.splice(i, 1); continue; }
+    S.curSrc = { owner: e.owner, team: e.team, teamCode: teamCode(e.team), roundId: e.roundId || S.roundId };
     if (e.kind === 'ice_ridge') {
       const dist = clamp(e.life / e.max, 0, 1) * 320;
       const fx = e.x + e.dir * dist;
@@ -4041,7 +4203,7 @@ function tickFixed(dt) {
     if (!al && !S.player.dead && (S.waveT += dt) > 1.2) { S.waveT = 0; S.player.hp = Math.min(S.player.maxHp, S.player.hp + 25); spawnWave(S.wave + 1); }
     if (S.player.dead) { document.getElementById('defeatModal').classList.remove('hidden'); document.getElementById('defeatTxt').textContent = `Wave ${S.wave} · Score ${S.score}`; }
   } else if (S.mode === 'duel') { Net.tick(dt); if (S.opp && !S.opp.dead) stepFighter(S.opp, dt, 0, false); }
-  stepWorld(dt); S.vfx.update(dt);
+  stepWorld(dt); S.curSrc = _NO_SRC; S.vfx.update(dt); stepElementContacts(dt);
 }
 
 let _fpsAcc = 0, _fpsN = 0, _fpsVal = 60, _qTier = 'HI';
