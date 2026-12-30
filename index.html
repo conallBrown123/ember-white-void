@@ -532,6 +532,9 @@ const Audio = {
   },
   fracture() { this.noise(1400, 1.1, 'bandpass', 0.16, 0.12, 320); this.tone(160, 52, 'triangle', 0.12, 0.08); },
   freeze() { this.tone(1950, 1180, 'sine', 0.18, 0.05); this.noise(3100, 2.2, 'highpass', 0.12, 0.05, 1600); },
+  steam() { this.noise(2400, 0.7, 'bandpass', 0.24, 0.08, 1200); },
+  obsidian() { this.tone(240, 68, 'triangle', 0.14, 0.11); this.noise(1900, 1.6, 'highpass', 0.09, 0.07, 650); },
+  shock() { this.noise(3800, 2.2, 'highpass', 0.12, 0.12, 1100); this.tone(980, 180, 'sawtooth', 0.09, 0.07); },
   impact(el, p) {
     const k = clamp(p || 1, 0.5, 2);
     this.tone(120 / (k * 0.4 + 0.6), 38, 'triangle', 0.12 * k, 0.09);
@@ -712,18 +715,32 @@ class AirField {
     const solid = this.solid;
     let maxT = 0, maxV = 0;
 
-    // 1. Buoyancy + Fuel combustion + Cooling
+    // 1. Buoyancy + Fuel combustion + Air-fanned Oxygenation + Cooling
+    this.fireFan = null;
+    let bestFan = 0;
     for (let j = 1; j < ny - 1; j++) {
       const r = j * nx;
       for (let i = 1; i < nx - 1; i++) {
         const k = r + i;
         if (solid[k]) { u[k] = 0; v[k] = 0; temp[k] *= 0.5; fuel[k] *= 0.5; continue; }
+        const spd = Math.hypot(u[k], v[k]);
+        const fanned = temp[k] > 0.08 && spd > 145 && (this.airTeam[k] !== 0 || spd > 290);
         const f = fuel[k];
         if (f > 0.01) {
-          const burn = Math.min(f, (f * 3.1 + 0.08) * dt);
+          const burn = Math.min(f, (f * (fanned ? 4.8 : 3.1) + 0.08) * dt);
           fuel[k] -= burn;
-          temp[k] = Math.min(1.5, temp[k] + burn * 1.45);
+          temp[k] = Math.min(1.5, temp[k] + burn * (fanned ? 1.85 : 1.45));
           smoke[k] = Math.min(0.6, smoke[k] + burn * 0.14);
+        }
+        if (fanned && temp[k] > 0.12) {
+          // Real Air + Fire coupling: wind fans flame hotter, faster & wider (fire-whirl!)
+          const boost = Math.min(1, (spd - 145) / 260);
+          temp[k] = Math.min(1.5, temp[k] + boost * 0.55 * dt);
+          if (fuel[k] < 0.35 && this.airTeam[k] !== 0) fuel[k] += boost * 0.25 * dt;
+          if (boost * temp[k] > bestFan && this.airTeam[k] !== 0) {
+            bestFan = boost * temp[k];
+            this.fireFan = { x: this.x0 + (i + 0.5) * this.cw, y: this.y0 + (j + 0.5) * this.ch, s: bestFan };
+          }
         }
         const t = temp[k];
         if (t > 0.005) {
@@ -737,7 +754,7 @@ class AirField {
       }
     }
 
-    // 2. Vorticity Confinement (creates genuine rolling flame eddies & vortex curls!)
+    // 2. Vorticity Confinement (creates genuine rolling flame eddies & wind-whipped fire whirls!)
     const curl = this.curl;
     for (let j = 1; j < ny - 1; j++) {
       const r = j * nx;
@@ -756,8 +773,8 @@ class AirField {
         const dy = Math.abs(curl[k + nx]) - Math.abs(curl[k - nx]);
         const l = Math.hypot(dx, dy) + 1e-5;
         const c = curl[k];
-        // Stronger curl confinement in hot fire & swirling air
-        const boost = temp[k] > 0.05 ? 1.45 : 0.72;
+        // Stronger curl confinement in wind-whipped fire & swirling air
+        const boost = temp[k] > 0.05 ? (this.airTeam[k] !== 0 ? 1.95 : 1.45) : 0.72;
         u[k] += (dy / l) * c * eps * boost * dt;
         v[k] -= (dx / l) * c * eps * boost * dt;
       }
@@ -1134,10 +1151,22 @@ class VFX {
     this._nbrDy = new Float32Array(96);
     this._nbrD  = new Float32Array(96);
     this._nbrQ  = new Float32Array(96);
+    this.reactCd = { steam: 0, obsidian: 0, melt: 0, fan: 0, shock: 0 };
+    this._inChain = false;
   }
   clear() {
     for (const k of ['flames','smoke','sparks','liquid','lava','debris','airPts','accents','puddles','cracks','bolts','floats']) this[k].length = 0;
+    this.reactCd = { steam: 0, obsidian: 0, melt: 0, fan: 0, shock: 0 };
     this.air.clear();
+  }
+  react(kind, x, y, col, label) {
+    if ((this.reactCd[kind] || 0) > 0) return false;
+    this.reactCd[kind] = kind === 'steam' ? 0.55 : kind === 'fan' ? 0.85 : 0.65;
+    if (label) this.floatText(x, y - 24, label, col);
+    if (kind === 'steam' || kind === 'melt') Audio.steam();
+    else if (kind === 'obsidian') Audio.obsidian();
+    else if (kind === 'shock') Audio.shock();
+    return true;
   }
 
   flame(x, y, vx, vy, size, life, heat) {
@@ -1223,6 +1252,61 @@ class VFX {
       pts, branches, thick: !!thick, life: 0, maxLife: life || 0.24,
       leaderDur: leaderDur !== undefined ? leaderDur : 0.055,
     });
+    // Cross-element reaction: Lightning + Water conducts across wet puddles & SPH water clusters!
+    if (!this._inChain && typeof S !== 'undefined' && S.curSrc && S.curSrc.teamCode) {
+      const src = S.curSrc;
+      const hitSegPt = (px, py, pad) => {
+        const vx = x2 - x1, vy = y2 - y1, l2 = vx * vx + vy * vy || 1;
+        const t = clamp(((px - x1) * vx + (py - y1) * vy) / l2, 0, 1);
+        return Math.hypot(px - (x1 + vx * t), py - (y1 + vy * t)) <= pad;
+      };
+      this._inChain = true;
+      // 1. Conduct across connected Water puddles on the floor
+      for (let pi = 0; pi < this.puddles.length; pi++) {
+        const pd = this.puddles[pi];
+        if (pd.kind !== 'water') continue;
+        if (hitSegPt(pd.x, GROUND_Y - 10, pd.w * 0.5 + 26)) {
+          const sx = pd.x - pd.w * 0.48, ex = pd.x + pd.w * 0.48;
+          this.bolt(sx, GROUND_Y - 8, ex, GROUND_Y - 8, 12, Math.floor(S.time * 99 + pi * 17), false, 0.22, 0.02);
+          this.bolt(pd.x, GROUND_Y - 8, pd.x + rand(-24, 24), GROUND_Y - 46, 10, Math.floor(S.time * 77 + pi * 31), false, 0.16, 0.02);
+          this.react('shock', pd.x, GROUND_Y - 40, '#4f46e5', 'SHOCK!');
+          for (const tg of targets({ id: src.owner, team: src.team })) {
+            const tb = tg.hurtbox();
+            if (Math.abs(tg.x - pd.x) < pd.w * 0.58 + 24 && tb.y + tb.h >= GROUND_Y - 40) {
+              tryElHit(tg, 'lightning', 10, Math.sign(tg.x - pd.x || 1) * 90, -45, src.owner, 0.34, { stun: 0.28, noChain: true });
+            }
+          }
+        }
+      }
+      // 2. Conduct through airborne SPH Water masses (sample stride for speed)
+      if (this.liquid.length > 0) {
+        let hitW = null;
+        for (let wi = 0; wi < this.liquid.length; wi += 2) {
+          const w = this.liquid[wi];
+          if (w.freeze < 0.45 && hitSegPt(w.x, w.y, 26)) { hitW = w; break; }
+        }
+        if (hitW) {
+          this.react('shock', hitW.x, hitW.y - 12, '#4f46e5', 'SHOCK!');
+          let arcs = 0;
+          for (let wi = 0; wi < this.liquid.length && arcs < 3; wi += 7) {
+            const w2 = this.liquid[wi];
+            if (w2 !== hitW && w2.freeze < 0.45 && Math.hypot(w2.x - hitW.x, w2.y - hitW.y) < 130) {
+              this.bolt(hitW.x, hitW.y, w2.x, w2.y, 9, Math.floor(S.time * 111 + wi), false, 0.16, 0.015);
+              arcs++;
+            }
+          }
+          for (const tg of targets({ id: src.owner, team: src.team })) {
+            const tb = tg.hurtbox();
+            const cx = tb.x + tb.w * 0.5, cy = tb.y + tb.h * 0.5;
+            if (Math.hypot(cx - hitW.x, cy - hitW.y) < 120) {
+              this.bolt(hitW.x, hitW.y, cx, cy, 10, Math.floor(S.time * 131), false, 0.18, 0.015);
+              tryElHit(tg, 'lightning', 10, Math.sign(cx - hitW.x || 1) * 100, -40, src.owner, 0.34, { stun: 0.28, noChain: true });
+            }
+          }
+        }
+      }
+      this._inChain = false;
+    }
     return pts;
   }
   floatText(x, y, txt, col) {
@@ -1299,7 +1383,13 @@ class VFX {
 
   update(dt) {
     const t = S.time;
+    for (const k in this.reactCd) if (this.reactCd[k] > 0) this.reactCd[k] = Math.max(0, this.reactCd[k] - dt);
     this.air.step(dt);
+    if (this.air.fireFan && this.air.fireFan.s > 0.25) {
+      const fn = this.air.fireFan;
+      if (Math.random() < 0.45) this.spark(fn.x + rand(-14, 14), fn.y + rand(-14, 14), rand(-120, 120), -rand(80, 220), 10, '#fef08a', 0.34);
+      this.react('fan', fn.x, fn.y - 16, '#f97316', 'FAN!');
+    }
 
     // 2. Smoke / Steam / Dust (carried directly by the real Navier-Stokes AirField!)
     for (let i = this.smoke.length - 1; i >= 0; i--) {
@@ -1371,6 +1461,7 @@ class VFX {
             if (spdW > 65 || w.freeze > 0.35) {
               const isIce = w.freeze > 0.45;
               const pushDir = Math.sign(ivx || (t.x - w.px) || 1);
+              if (!isIce) t.wet = Math.max(t.wet || 0, 4.0);
               tryElHit(t, isIce ? 'ice' : 'water', isIce ? 8 : 6, pushDir * (isIce ? 120 : 88), -22, w.owner, isIce ? 0.22 : 0.20, isIce ? { slow: 1.4 } : undefined);
             }
             break;
@@ -1378,13 +1469,24 @@ class VFX {
         }
       }
       if (w.hist) { w.hist.push({ x: w.x, y: w.y }); if (w.hist.length > 5) w.hist.shift(); }
-      // Real Fire-Water coupling: water cools Navier-Stokes fire cells & emits real rising steam!
-      if (w.freeze < 0.3 && this.air.hasFire) {
+      // Real Fire-Water & Fire-Ice coupling: water boils to steam; ice melts rapidly back to liquid!
+      if (this.air.hasFire) {
         const gx = (w.x - this.air.x0) / this.air.cw, gy = (w.y - this.air.y0) / this.air.ch;
-        if (this.air.sampleField(this.air.temp, gx, gy) > 0.18) {
-          this.air.cool(w.x, w.y, 26, 0.35);
-          if (Math.random() < 0.22) this.puff(w.x, w.y, rand(-30, 30), -110, 9, 26, 0.65, 'steam');
-          w.life += 0.22;
+        const fT = this.air.sampleField(this.air.temp, gx, gy);
+        if (fT > 0.14) {
+          if (w.freeze > 0.22) {
+            w.freeze = Math.max(0, w.freeze - dt * (2.4 + fT * 2.6));
+            w.freezing = false;
+            w.vy -= 55 * dt * 6;
+            this.air.cool(w.x, w.y, 24, 0.22);
+            if (Math.random() < 0.32) this.puff(w.x, w.y, rand(-35, 35), -115, 10, 28, 0.72, 'steam');
+            this.react('melt', w.x, w.y, '#0ea5e9', 'MELT!');
+          } else if (fT > 0.18) {
+            this.air.cool(w.x, w.y, 26, 0.35);
+            if (Math.random() < 0.26) this.puff(w.x, w.y, rand(-35, 35), -115, 10, 28, 0.72, 'steam');
+            this.react('steam', w.x, w.y, '#64748b', 'STEAM!');
+            w.life += 0.24;
+          }
         }
       }
     }
@@ -1419,6 +1521,21 @@ class VFX {
         l.y = GROUND_Y - l.r * 0.38;
         l.vy = Math.abs(l.vy) > 120 ? -Math.abs(l.vy) * 0.1 : 0;
         l.vx *= lerp(0.74, 0.9, l.temp);
+        // Cross-element reaction: Lava flowing into a Water puddle quenches into obsidian + steam!
+        if (l.temp > 0.28) {
+          for (let pi = 0; pi < this.puddles.length; pi++) {
+            const pd = this.puddles[pi];
+            if (pd.kind === 'water' && Math.abs(l.x - pd.x) < pd.w * 0.55) {
+              l.life += 0.95; l.shear = 1.6;
+              this.puff(l.x, GROUND_Y - 12, rand(-45, 45), -140, 12, 34, 0.85, 'steam');
+              if (Math.random() < 0.35) {
+                this.piece(l.x, GROUND_Y - 8, rand(-110, 110), -rand(110, 220), makeStonePoly(rand(6, 10), Math.random() * 99, true), '#18181b', '#09090b', 1.4, false);
+              }
+              this.react('obsidian', l.x, GROUND_Y - 30, '#3f3f46', 'OBSIDIAN!');
+              break;
+            }
+          }
+        }
       }
       l.x = clamp(l.x, 12, WORLD_W - 12);
       if (l.roundId === S.roundId && l.team !== 'none') {
@@ -1444,9 +1561,62 @@ class VFX {
       }
     }
 
+    // 5b. Cross-element reaction: SPH Water + SPH Lava -> Obsidian rock chunks + rising steam! (O(N) zero-GC hash)
+    if (L.length > 0 && LV.length > 0) {
+      const h = 32, invH = 1 / h, hMask = this._hSize - 1;
+      const head = this._hHead, next = this._hNext;
+      head.fill(-1);
+      for (let i = 0; i < L.length; i++) {
+        const w = L[i];
+        if (w.freeze >= 0.45) continue;
+        const cx = (w.x * invH) | 0, cy = (w.y * invH) | 0;
+        const bkt = ((cx * 73856093) ^ (cy * 19349663)) & hMask;
+        next[i] = head[bkt]; head[bkt] = i;
+      }
+      for (let i = LV.length - 1; i >= 0; i--) {
+        const l = LV[i];
+        if (l.temp < 0.24) continue;
+        const cx = (l.x * invH) | 0, cy = (l.y * invH) | 0;
+        let quenched = false;
+        for (let oy = -1; oy <= 1 && !quenched; oy++) {
+          const yH = (cy + oy) * 19349663;
+          for (let ox = -1; ox <= 1 && !quenched; ox++) {
+            let j = head[(((cx + ox) * 73856093) ^ yH) & hMask];
+            while (j !== -1) {
+              const w = L[j];
+              const dx = w.x - l.x, dy = w.y - l.y, hitR = w.r + l.r + 12;
+              if (dx * dx + dy * dy <= hitR * hitR) {
+                w.life += 0.65;
+                l.life += 0.85; l.shear = 1.6;
+                this.air.cool(l.x, l.y, 28, 0.35);
+                this.puff(l.x, l.y - 6, rand(-55, 55), -rand(110, 180), 12, 34, 0.82, 'steam');
+                if (l.life >= l.maxLife * 0.72 || Math.random() < 0.34) {
+                  this.piece(l.x, l.y, rand(-130, 130), -rand(95, 220), makeStonePoly(rand(7, 11.5), Math.random() * 99, true), '#18181b', '#09090b', 1.45, false);
+                  this.react('obsidian', l.x, l.y - 14, '#3f3f46', 'OBSIDIAN!');
+                } else {
+                  this.react('steam', l.x, l.y - 10, '#64748b', 'STEAM!');
+                }
+                quenched = true;
+                break;
+              }
+              j = next[j];
+            }
+          }
+        }
+      }
+    }
+
     // 6. Rigid parent-derived debris (Earth rocks / Ice shards melting back into SPH water!)
     for (let i = this.debris.length - 1; i >= 0; i--) {
       const d = this.debris[i]; d.life += dt;
+      if (d.meltable && this.air.hasFire) {
+        const gx = (d.x - this.air.x0) / this.air.cw, gy = (d.y - this.air.y0) / this.air.ch;
+        if (this.air.sampleField(this.air.temp, gx, gy) > 0.14) {
+          d.life += dt * 4.5;
+          if (Math.random() < 0.3) this.puff(d.x, d.y, rand(-30, 30), -110, 9, 24, 0.65, 'steam');
+          this.react('melt', d.x, d.y, '#0ea5e9', 'MELT!');
+        }
+      }
       if (d.life >= d.maxLife) {
         if (d.meltable) {
           for (let k = 0; k < 2; k++) this.water(d.x + rand(-4, 4), d.y, rand(-35, 35), -rand(20, 60), rand(4, 6), 0.85, 0);
@@ -1814,6 +1984,23 @@ class Fighter {
   }
   dmg(n, kbX, kbY, el, src, opts) {
     if (this.dead) return;
+    if (el === 'lightning' && (this.wet || 0) > 0 && !opts?.noChain) {
+      n = Math.round(n * 1.5);
+      this.wet = Math.max(0, this.wet - 1.5);
+      S.vfx.react('shock', this.x, this.y - 108, '#4f46e5', 'SHOCK!');
+      S.vfx._inChain = true;
+      S.vfx.bolt(this.x - 18, this.y - 98, this.x + 22, this.y - 42, 10, Math.floor(S.time * 97), false, 0.16, 0.015);
+      S.vfx._inChain = false;
+      opts = Object.assign({}, opts, { stun: Math.max(opts?.stun || 0, 0.28) });
+    } else if (el === 'water') {
+      this.wet = Math.max(this.wet || 0, 4.0);
+    } else if (el === 'fire' || el === 'lava') {
+      if ((this.wet || 0) > 0) {
+        this.wet = Math.max(0, this.wet - 1.2);
+        S.vfx.puff(this.x, this.y - 78, rand(-30, 30), -110, 10, 28, 0.65, 'steam');
+        S.vfx.react('steam', this.x, this.y - 88, '#64748b', 'STEAM!');
+      }
+    }
     if (!(S.mode === 'duel' && Net.status === 'live')) this.hp = Math.max(0, this.hp - n);
     this.hitFlash = 0.14;
     this.recoilT = clamp(0.18 + n * 0.004, 0.18, 0.34);
@@ -2131,6 +2318,7 @@ class HeavyBag {
     this.elCd = { fire: 0, water: 0, ice: 0, lava: 0, air: 0, burn: 0 };
     this.spawnSafe = 0.35; // Brief immunity so residual effects from the destroyed bag can't insta-hit the new one
     this.gen++; // Old attacks & residual flames cannot hit this replacement!
+    this.wet = 0;
     this.sync();
   }
   sync() { const L = this.rope + this.h * 0.5; this.x = this.hx + Math.sin(this.ang) * L; this.y = this.ay + Math.cos(this.ang) * L + this.h * 0.5; }
@@ -2138,12 +2326,26 @@ class HeavyBag {
   dmg(n, kbX, kbY, el, src, opts) {
     if (this.dead) return;
     if (opts?.targetGen !== undefined && opts.targetGen !== this.gen) return;
+    const cy = this.ay + Math.cos(this.ang) * (this.rope + this.h * 0.5);
+    if (el === 'lightning' && (this.wet || 0) > 0 && !opts?.noChain) {
+      n = Math.round(n * 1.5);
+      this.wet = Math.max(0, this.wet - 1.5);
+      S.vfx.react('shock', this.x, cy - 34, '#4f46e5', 'SHOCK!');
+      S.vfx._inChain = true;
+      S.vfx.bolt(this.x - 22, cy - 42, this.x + 22, cy + 36, 11, Math.floor(S.time * 97), false, 0.17, 0.015);
+      S.vfx._inChain = false;
+    } else if (el === 'water') {
+      this.wet = Math.max(this.wet || 0, 4.0);
+    } else if ((el === 'fire' || el === 'lava') && (this.wet || 0) > 0) {
+      this.wet = Math.max(0, this.wet - 1.2);
+      S.vfx.puff(this.x, cy, rand(-35, 35), -110, 10, 28, 0.65, 'steam');
+      S.vfx.react('steam', this.x, cy - 28, '#64748b', 'STEAM!');
+    }
     this.hp = Math.max(0, this.hp - n); this.flash = 0.12; this.hits++;
     this.av += clamp((kbX || 0) * 0.011, -5.6, 5.6);
     if (opts?.burn) this.burn = Math.max(this.burn, opts.burn);
     if (opts?.slow) this.slow = Math.max(this.slow, opts.slow);
     if (this.marks.length < 10) this.marks.push({ rx: rand(-16, 16), ry: rand(-48, 48), r: rand(8, 15), el });
-    const cy = this.ay + Math.cos(this.ang) * (this.rope + this.h * 0.5);
     spawnHitFX(this.x, cy, el, Math.sign(kbX || 1), n);
     S.vfx.floatText(this.x + rand(-14, 14), cy - 84, String(Math.round(n)), EL[el]?.accent || '#111');
     Audio.impact(el, clamp(n / 14, 0.6, 1.8));
@@ -2160,6 +2362,13 @@ class HeavyBag {
   update(dt) {
     if (this.dead) { this.resp -= dt; if (this.resp <= 0) { this.reset(); S.vfx.accent(this.hx, 300, 18, 86, 1, 1, 0.36, 'rgba(15,15,18,0.32)', false); } return; }
     if (this.spawnSafe > 0) this.spawnSafe = Math.max(0, this.spawnSafe - dt);
+    if (this.wet > 0) {
+      this.wet = Math.max(0, this.wet - dt);
+      if (Math.random() < 0.08) {
+        const cy = this.ay + Math.cos(this.ang) * (this.rope + this.h * 0.5);
+        S.vfx.spark(this.x + rand(-22, 22), cy + rand(-40, 50), rand(-12, 12), 95, 5, '#38bdf8', 0.25);
+      }
+    }
     if (this.elCd) for (const k in this.elCd) if (this.elCd[k] > 0) this.elCd[k] = Math.max(0, this.elCd[k] - dt);
     this.av += (-16.5 * Math.sin(this.ang) - 3.0 * this.av) * dt;
     this.ang = clamp(this.ang + this.av * dt, -0.78, 0.78);
@@ -3687,6 +3896,10 @@ function stepFighter(f, dt, mDir, jp) {
   if (f.elCd) for (const k in f.elCd) if (f.elCd[k] > 0) f.elCd[k] = Math.max(0, f.elCd[k] - dt);
   f.hitFlash = Math.max(0, f.hitFlash - dt); f.stun = Math.max(0, f.stun - dt);
   f.slow = Math.max(0, f.slow - dt);
+  if (f.wet > 0) {
+    f.wet = Math.max(0, f.wet - dt);
+    if (Math.random() < 0.08) S.vfx.spark(f.x + rand(-14, 14), f.y - rand(28, 96), rand(-12, 12), 95, 5, '#38bdf8', 0.25);
+  }
   if (f.comboT > 0 && (f.comboT -= dt) <= 0) f.comboStep = 0;
   if (f.skyfallWin > 0) f.skyfallWin = Math.max(0, f.skyfallWin - dt);
   if (f.burn > 0) {
@@ -3744,6 +3957,7 @@ function stepWorld(dt) {
   for (let i = S.projs.length - 1; i >= 0; i--) {
     const p = S.projs[i]; p.life += dt;
     if (p.roundId !== S.roundId || p.life >= p.max || p.x < -100 || p.x > WORLD_W + 100) { S.projs.splice(i, 1); continue; }
+    S.curSrc = { owner: p.owner, team: p.team, teamCode: teamCode(p.team), roundId: p.roundId };
     p.px = p.x; p.py = p.y;
     if (p.grav) p.vy += p.grav * dt;
     if (p.vr) p.rot = (p.rot || 0) + p.vr * dt;
@@ -3760,6 +3974,15 @@ function stepWorld(dt) {
       S.vfx.air.inject(p.x, p.y, p.r * 1.5, p.vx * 0.85, 0, 0);
       S.vfx.air.inject(p.x, p.y - p.r * 0.5, p.r * 0.9, p.vx * 0.35, -60, Math.sign(p.vx) * 260);
       S.vfx.air.inject(p.x, p.y + p.r * 0.5, p.r * 0.9, p.vx * 0.35, 60, -Math.sign(p.vx) * 260);
+    } else if (p.kind === 'ice_spear' && S.vfx.air.hasFire) {
+      const gx = (p.x - S.vfx.air.x0) / S.vfx.air.cw, gy = (p.y - S.vfx.air.y0) / S.vfx.air.ch;
+      if (S.vfx.air.sampleField(S.vfx.air.temp, gx, gy) >= 0.20) {
+        S.vfx.air.cool(p.x, p.y, 38, 0.45);
+        for (let k = 0; k < 14; k++) S.vfx.water(p.x + rand(-10, 10), p.y + rand(-10, 10), p.vx * 0.35 + rand(-90, 90), rand(-140, 40), rand(5.5, 8.5), 1.2, 0);
+        for (let k = 0; k < 4; k++) S.vfx.puff(p.x + rand(-10, 10), p.y, rand(-40, 40), -120, 12, 32, 0.72, 'steam');
+        S.vfx.react('melt', p.x, p.y - 12, '#0ea5e9', 'MELT!');
+        S.projs.splice(i, 1); continue;
+      }
     }
 
     if (p.y >= GROUND_Y - p.r * 0.45) {
@@ -3839,6 +4062,17 @@ function stepWorld(dt) {
     if (e.kind === 'ice_ridge') {
       const dist = clamp(e.life / e.max, 0, 1) * 320;
       const fx = e.x + e.dir * dist;
+      if (S.vfx.air.hasFire) {
+        const gx = (fx - S.vfx.air.x0) / S.vfx.air.cw, gy = (GROUND_Y - 46 - S.vfx.air.y0) / S.vfx.air.ch;
+        if (S.vfx.air.sampleField(S.vfx.air.temp, gx, gy) > 0.18) {
+          e.life += dt * 2.6;
+          if (Math.random() < 0.45) {
+            S.vfx.water(fx + rand(-18, 18), GROUND_Y - rand(18, 68), rand(-60, 60), rand(-80, 20), rand(5.5, 8.5), 1.1, 0);
+            S.vfx.puff(fx + rand(-16, 16), GROUND_Y - 52, rand(-30, 30), -125, 12, 30, 0.72, 'steam');
+          }
+          S.vfx.react('melt', fx, GROUND_Y - 72, '#0ea5e9', 'MELT!');
+        }
+      }
       for (const t of targets({ id: e.owner, team: e.team })) {
         const key = `${t.id}@${t.gen}`;
         if (!e.hit.has(key) && Math.abs(t.x - fx) < 42) {
@@ -3849,6 +4083,17 @@ function stepWorld(dt) {
       }
     } else if (e.kind === 'ice_shatter') {
       e.gap = Math.max(0, 96 * (1 - clamp(e.life / 0.42, 0, 1)));
+      if (S.vfx.air.hasFire) {
+        const gx = (e.x - S.vfx.air.x0) / S.vfx.air.cw, gy = (GROUND_Y - 58 - S.vfx.air.y0) / S.vfx.air.ch;
+        if (S.vfx.air.sampleField(S.vfx.air.temp, gx, gy) > 0.18) {
+          e.life += dt * 2.4;
+          if (Math.random() < 0.45) {
+            S.vfx.water(e.x + rand(-24, 24), GROUND_Y - rand(22, 82), rand(-70, 70), rand(-90, 20), rand(5.5, 8.5), 1.1, 0);
+            S.vfx.puff(e.x + rand(-20, 20), GROUND_Y - 62, rand(-35, 35), -130, 12, 32, 0.72, 'steam');
+          }
+          S.vfx.react('melt', e.x, GROUND_Y - 82, '#0ea5e9', 'MELT!');
+        }
+      }
       if (!e.hit && e.gap < 22) {
         e.hit = true; Audio.fracture();
         for (const t of targets({ id: e.owner, team: e.team })) {
