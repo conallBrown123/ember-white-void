@@ -155,6 +155,30 @@
   .ab-sub { font: 600 6.8px/1 var(--font); opacity: 0.56; text-transform: uppercase; pointer-events: none; }
   .ab-svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); pointer-events: none; }
 
+  .react-pill {
+    position: fixed; left: var(--sl); top: calc(var(--st) + 84px); z-index: 22;
+    appearance: none; border: 1.5px solid var(--rc, #0891b2);
+    background: rgba(255,255,255,0.92); color: var(--rc, #0891b2);
+    border-radius: 999px; padding: 6px 13px; cursor: pointer; touch-action: manipulation;
+    font: 800 10.5px/1 var(--font); letter-spacing: 0.08em; text-transform: uppercase;
+    backdrop-filter: blur(8px); box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+    display: inline-flex; align-items: center; gap: 6px;
+    transition: transform 90ms ease, background 120ms ease, color 120ms ease;
+    animation: rxPulse 1.15s ease-in-out infinite;
+  }
+  .react-pill:active { transform: scale(0.94); background: var(--rc, #0891b2); color: #fff; }
+  @keyframes rxPulse { 0%,100% { box-shadow: 0 3px 12px rgba(0,0,0,0.07); } 50% { box-shadow: 0 4px 18px color-mix(in srgb, var(--rc, #0891b2) 32%, transparent); } }
+  .combo-card {
+    position: fixed; right: var(--sr); top: calc(var(--st) + 46px); z-index: 30;
+    background: rgba(255,255,255,0.94); border: 1px solid rgba(15,15,18,0.14);
+    border-radius: 14px; padding: 11px 14px; width: 228px;
+    backdrop-filter: blur(10px); box-shadow: 0 10px 30px rgba(0,0,0,0.09);
+    font: 600 11px/1.45 var(--font); color: var(--ink);
+  }
+  .combo-card h4 { margin: 0 0 6px; font: 800 10px/1 var(--font); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-2); display: flex; justify-content: space-between; align-items: center; }
+  .combo-row { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; border-top: 1px solid rgba(15,15,18,0.06); font-size: 10.5px; }
+  .combo-row b { font-weight: 800; letter-spacing: 0.04em; }
+
   .overlay {
     position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
     background: rgba(251,251,250,0.8); backdrop-filter: blur(10px); z-index: 40; padding: 16px;
@@ -204,6 +228,7 @@
     <div class="brand">EMBER</div>
     <div class="group">
       <button class="pill active" data-mode="training">Train</button>
+      <button class="pill" data-mode="missions">Missions</button>
       <button class="pill" data-mode="battlefield">Battle</button>
       <button class="pill" data-mode="duel">Duel</button>
     </div>
@@ -221,11 +246,21 @@
 
   <div class="hud-row">
     <span class="icon-btn" id="fpsBadge" title="Measured FPS & cosmetic quality tier" style="cursor:default;pointer-events:none;opacity:0.78">60 FPS · HI</span>
+    <button class="icon-btn" id="btnCombos" title="Element reactions">?</button>
     <button class="icon-btn" id="btnSlow" title="Slow motion (T)">1×</button>
     <button class="icon-btn" id="btnReset" title="Reset">↺</button>
     <button class="icon-btn" id="btnMute" title="Mute (M)">🔊</button>
   </div>
 </header>
+
+<div class="combo-card hidden" id="comboCard">
+  <h4><span>Reactions</span><span style="opacity:0.65">Key: F</span></h4>
+  <div class="combo-row"><span>Lava + Water</span><b style="color:#3f3f46">OBSIDIAN</b></div>
+  <div class="combo-row"><span>Fire + Air</span><b style="color:#ea580c">FAN</b></div>
+  <div class="combo-row"><span>Water + Lightning</span><b style="color:#4f46e5">SHOCK 1.5×</b></div>
+  <div class="combo-row"><span>Ice + Fire</span><b style="color:#0ea5e9">MELT</b></div>
+  <div style="margin-top:6px;font-size:9.5px;opacity:0.65">When a glowing pill appears under the elements, tap it or press <b>F</b> to auto-switch &amp; fire the combo!</div>
+</div>
 
 <nav class="el-bar">
   <div class="group" id="elTabs">
@@ -236,6 +271,8 @@
   </div>
   <button class="sub-btn" id="subBtn"><span class="dot"></span><span id="subLbl">Lightning</span></button>
 </nav>
+
+<button class="react-pill hidden" id="reactBtn" aria-label="Trigger elemental reaction"></button>
 
 <div class="combo-cue hidden" id="comboCue">SKYFALL: SPACE → J → K</div>
 
@@ -255,10 +292,11 @@
 
 <div class="overlay hidden" id="defeatModal">
   <div class="card">
-    <h2>Fallen</h2>
+    <h2 id="defeatTitle">Fallen</h2>
     <p id="defeatTxt">Wave 1 · Score 0</p>
     <div class="row">
       <button class="b-pri" id="btnRespawn" style="flex:1">Respawn</button>
+      <button class="b-sec hidden" id="btnM1">Mission 1</button>
       <button class="b-sec" id="btnTrain">Training</button>
     </div>
   </div>
@@ -745,7 +783,7 @@ class AirField {
         const t = temp[k];
         if (t > 0.005) {
           v[k] -= (380 * t + 65 * t * t) * dt; // REAL thermal buoyancy!
-          temp[k] = Math.max(0, t * Math.pow(0.955, dt * 60) - 0.14 * dt);
+          temp[k] = Math.max(0, t * Math.pow(0.968, dt * 60) - 0.11 * dt);
         }
         if (smoke[k] > 0.004) {
           v[k] -= 42 * smoke[k] * dt;
@@ -1461,7 +1499,7 @@ class VFX {
             if (spdW > 65 || w.freeze > 0.35) {
               const isIce = w.freeze > 0.45;
               const pushDir = Math.sign(ivx || (t.x - w.px) || 1);
-              if (!isIce) t.wet = Math.max(t.wet || 0, 4.0);
+              if (!isIce) t.wet = Math.max(t.wet || 0, 8.0);
               tryElHit(t, isIce ? 'ice' : 'water', isIce ? 8 : 6, pushDir * (isIce ? 120 : 88), -22, w.owner, isIce ? 0.22 : 0.20, isIce ? { slow: 1.4 } : undefined);
             }
             break;
@@ -1993,7 +2031,7 @@ class Fighter {
       S.vfx._inChain = false;
       opts = Object.assign({}, opts, { stun: Math.max(opts?.stun || 0, 0.28) });
     } else if (el === 'water') {
-      this.wet = Math.max(this.wet || 0, 4.0);
+      this.wet = Math.max(this.wet || 0, 8.0);
     } else if (el === 'fire' || el === 'lava') {
       if ((this.wet || 0) > 0) {
         this.wet = Math.max(0, this.wet - 1.2);
@@ -2001,6 +2039,7 @@ class Fighter {
         S.vfx.react('steam', this.x, this.y - 88, '#64748b', 'STEAM!');
       }
     }
+    if (this.team === 'player' && S.mode === 'missions') n = Math.max(2, Math.round(n * (S.missionDmgMult || 1)));
     if (!(S.mode === 'duel' && Net.status === 'live')) this.hp = Math.max(0, this.hp - n);
     this.hitFlash = 0.14;
     this.recoilT = clamp(0.18 + n * 0.004, 0.18, 0.34);
@@ -2335,7 +2374,7 @@ class HeavyBag {
       S.vfx.bolt(this.x - 22, cy - 42, this.x + 22, cy + 36, 11, Math.floor(S.time * 97), false, 0.17, 0.015);
       S.vfx._inChain = false;
     } else if (el === 'water') {
-      this.wet = Math.max(this.wet || 0, 4.0);
+      this.wet = Math.max(this.wet || 0, 8.0);
     } else if ((el === 'fire' || el === 'lava') && (this.wet || 0) > 0) {
       this.wet = Math.max(0, this.wet - 1.2);
       S.vfx.puff(this.x, cy, rand(-35, 35), -110, 10, 28, 0.65, 'steam');
@@ -3066,6 +3105,9 @@ const S = {
   projs: [], effects: [], platforms: [], stones: [], sources: [],
   vfx: new VFX(),
   wave: 1, score: 0, waveT: 0, duelScore: [0, 0],
+  mission: 1, bestMission: (function(){ try { return Number(window.localStorage.getItem('ember_best_mission') || 0); } catch (_) { return 0; } })(),
+  missionDmgMult: 0.7, missionName: 'Initiate Ember', missionBanner: '', missionSub: '', missionBannerT: 0, missionClearT: 0,
+  autoRel: null,
   inp: { l: false, r: false, j: false }, ptrs: new Map(), held: new Set(),
   castBudgets: new Map(), // castId -> { targetKey -> totalDmgApplied }
   curSrc: _NO_SRC,
@@ -3088,7 +3130,7 @@ function stepElementContacts(dt) {
   if (!air.hasFire && !air.hasAir) return;
   const list = [];
   if (S.mode === 'training') { if (!S.bag.dead) list.push(S.bag); }
-  else if (S.mode === 'battlefield') {
+  else if (S.mode === 'battlefield' || S.mode === 'missions') {
     if (!S.player.dead) list.push(S.player);
     for (const e of S.enemies) if (!e.dead) list.push(e);
   } else if (S.mode === 'duel') {
@@ -3162,7 +3204,7 @@ function stepElementContacts(dt) {
 function targets(a) {
   const o = [];
   if (S.mode === 'training') { if (a.team === 'player' && !S.bag.dead) o.push(S.bag); }
-  else if (S.mode === 'battlefield') { if (a.team === 'player') { for (const e of S.enemies) if (!e.dead) o.push(e); } else if (!S.player.dead) o.push(S.player); }
+  else if (S.mode === 'battlefield' || S.mode === 'missions') { if (a.team === 'player') { for (const e of S.enemies) if (!e.dead) o.push(e); } else if (!S.player.dead) o.push(S.player); }
   else if (S.mode === 'duel') { if (a.team === 'player' && S.opp && !S.opp.dead) o.push(S.opp); if (a.team === 'opponent' && !S.player.dead) o.push(S.player); }
   return o;
 }
@@ -3326,7 +3368,7 @@ function updateAct(f, dt) {
     if (isStrikeId(a.id)) { a.stage = 'release'; a.t = 0; fireAct(f, a); }
     if (a.id === 'flame_sweep') { f.smear('rgba(234,88,12,0.52)', true, 3); }
     if (a.id === 'i_shatter') {
-      S.effects.push({ kind: 'ice_shatter', castId: a.castId, roundId: a.roundId, owner: f.id, team: f.team, x: a.fixedX, gap: 96, life: 0, max: 0.65, hit: false });
+      S.effects.push({ kind: 'ice_shatter', castId: a.castId, roundId: a.roundId, owner: f.id, team: f.team, x: a.fixedX, gap: 96, life: 0, max: 1.8, hit: false });
       Audio.freeze();
     }
   } else if (a.stage === 'control') {
@@ -3416,7 +3458,7 @@ function updateAct(f, dt) {
         S.vfx.air.inject(f.x + dir * 68, GROUND_Y - 52, 62, dir * 230, -100, dir * 150);
       } else if (a.id === 'v_flow') {
         // Real high-viscosity thermal SPH lava pushing fresh magma into cooling older crust!
-        for (let k = 0; k < 2; k++) S.vfx.magma(f.x + dir * rand(24, 58), GROUND_Y - rand(6, 22), dir * rand(190, 310), rand(-80, 0), rand(8.5, 12), 2.8);
+        for (let k = 0; k < 2; k++) S.vfx.magma(f.x + dir * rand(24, 58), GROUND_Y - rand(6, 22), dir * rand(190, 310), rand(-80, 0), rand(8.5, 12), 4.5);
       } else if (a.id === 'a_vortex') {
         // Real sustained Navier-Stokes swirling dome jet!
         S.vfx.air.inject(ox + dir * 95, oy, 105, dir * 340, -50, dir * 560);
@@ -3608,7 +3650,7 @@ function fireAct(f, a) {
     const ch = clamp(a.charge / 1.1, 0.2, 1);
     S.projs.push({ kind: 'ice_spear', castId: a.castId, roundId: a.roundId, owner: f.id, team: f.team, el: 'ice', x: ox, y: oy, px: ox, py: oy, vx: dir * (660 + ch * 220), vy: -20, grav: 160, r: 14, poly: makeStonePoly(18 + ch * 8, a.seed, true), dmg: Math.round(18 + ch * 22), kbX: 240, kbY: -60, slow: 2.0, life: 0, max: 1.25, hits: new Set() });
   } else if (id === 'i_ridge') {
-    S.effects.push({ kind: 'ice_ridge', castId: a.castId, roundId: a.roundId, owner: f.id, team: f.team, x: f.x + dir * 64, dir, life: 0, max: 0.72, hit: new Set() });
+    S.effects.push({ kind: 'ice_ridge', castId: a.castId, roundId: a.roundId, owner: f.id, team: f.team, x: f.x + dir * 64, dir, life: 0, max: 2.0, hit: new Set() });
     Audio.freeze();
   } else if (id === 'e_breaker' && a.formation) {
     // True geometric slicePoly splits formation into real spinning angular stone projectiles!
@@ -3700,6 +3742,50 @@ function spawnHitFX(x, y, el, dir, pwr) {
 /* ============================================================================
    AI & SERVER-AUTHORITATIVE MULTIPLAYER (15m TTL, separate cred, 60s pause!)
    ============================================================================ */
+const MISSION_ROSTER = [
+  { name: 'Initiate Ember',  el: 'fire',      hp: 85,  spd: 170, cd: [1.8, 2.5], chg: 0.40, hld: 0.55, dmg: 0.62, dodge: 0.00, swap: 0 },
+  { name: 'Tide Walker',     el: 'water',     hp: 105, spd: 195, cd: [1.5, 2.2], chg: 0.52, hld: 0.70, dmg: 0.72, dodge: 0.12, swap: 0 },
+  { name: 'Stone Warden',    el: 'earth',     hp: 125, spd: 185, cd: [1.35, 1.95], chg: 0.62, hld: 0.75, dmg: 0.82, dodge: 0.22, swap: 0 },
+  { name: 'Gale Dancer',     el: 'air',       hp: 140, spd: 255, cd: [1.15, 1.75], chg: 0.68, hld: 0.82, dmg: 0.90, dodge: 0.42, swap: 0 },
+  { name: 'Frost Blade',     el: 'ice',       hp: 160, spd: 235, cd: [1.05, 1.55], chg: 0.76, hld: 0.85, dmg: 1.00, dodge: 0.52, swap: 0 },
+  { name: 'Volt Monk',       el: 'lightning', hp: 180, spd: 265, cd: [0.92, 1.38], chg: 0.82, hld: 0.88, dmg: 1.12, dodge: 0.65, swap: 0 },
+  { name: 'Magma Lord',      el: 'lava',      hp: 215, spd: 225, cd: [0.85, 1.28], chg: 0.90, hld: 0.95, dmg: 1.22, dodge: 0.72, swap: 0 },
+];
+function missionSpec(m) {
+  if (m <= MISSION_ROSTER.length) return Object.assign({ num: m, isBoss: m === 7 }, MISSION_ROSTER[m - 1]);
+  const extra = m - MISSION_ROSTER.length;
+  const cy = ['fire', 'water', 'earth', 'air', 'ice', 'lightning', 'lava'];
+  return {
+    num: m, isBoss: true, name: `Grand Master Ash · Lv.${extra + 1}`,
+    el: cy[extra % cy.length],
+    hp: 220 + extra * 34,
+    spd: Math.min(315, 250 + extra * 10),
+    cd: [Math.max(0.45, 0.82 - extra * 0.06), Math.max(0.75, 1.18 - extra * 0.07)],
+    chg: 0.95, hld: 1.0,
+    dmg: Math.min(1.65, 1.25 + extra * 0.09),
+    dodge: Math.min(0.9, 0.76 + extra * 0.04),
+    swap: Math.max(2.8, 4.8 - extra * 0.3),
+  };
+}
+function spawnMission(m, keepHp) {
+  const sp = missionSpec(m);
+  S.mission = m; S.missionDmgMult = sp.dmg; S.missionName = sp.name; S.missionClearT = 0;
+  S.roundId++; S.castBudgets.clear();
+  S.projs = []; S.effects = []; S.platforms = []; S.stones = []; S.sources = []; S.vfx.clear();
+  S.player.clearAct(); S.player.x = 340; S.player.y = GROUND_Y; S.player.vx = S.player.vy = 0; S.player.facing = 1;
+  S.player.burn = S.player.slow = S.player.stun = S.player.wet = 0; S.player.dead = false;
+  S.player.hp = keepHp ? Math.min(S.player.maxHp, S.player.hp + 35) : S.player.maxHp;
+  S.enemies = [new Fighter({
+    id: `m_${m}`, team: 'enemy', isBoss: sp.isBoss, x: 920, facing: -1,
+    element: sp.el, hp: sp.hp, maxHp: sp.hp,
+    ai: { t: 0.95, elT: sp.swap || 0, tier: m, spd: sp.spd, cdMin: sp.cd[0], cdMax: sp.cd[1], chg: sp.chg, hld: sp.hld, dodge: sp.dodge, swap: sp.swap, jumpCd: 0 },
+  })];
+  S.missionBanner = `M${m}`;
+  S.missionSub = `${sp.name.toUpperCase()} · ${sp.el.toUpperCase()}`;
+  S.missionBannerT = 1.65;
+  document.getElementById('defeatModal').classList.add('hidden');
+}
+
 function spawnWave(w) {
   S.wave = w; S.enemies = [];
   if (w % 3 === 0) S.enemies.push(new Fighter({ id: 'boss_' + w, team: 'enemy', isBoss: true, x: 930, facing: -1, element: 'fire', hp: 240 + w * 25, maxHp: 240 + w * 25, ai: { t: 0.9, elT: 5 } }));
@@ -3714,23 +3800,42 @@ function spawnWave(w) {
 function stepAI(e, dt) {
   if (e.dead || e.stun > 0 || S.player.dead) return;
   const dx = S.player.x - e.x, d = Math.abs(dx);
+  const ai = e.ai || {};
   if (!e.action) e.facing = dx >= 0 ? 1 : -1;
-  if (e.isBoss && !e.action) {
-    e.ai.elT -= dt;
-    if (e.ai.elT <= 0) { e.ai.elT = 5; const cy = ['fire','earth','water','lightning','air']; e.element = cy[(cy.indexOf(e.element) + 1) % cy.length]; }
+  // Mid-fight element cycling on bosses & high-tier Ascension missions!
+  if ((e.isBoss || ai.swap > 0) && !e.action && ai.swap !== 0) {
+    ai.elT = (ai.elT || 4) - dt;
+    if (ai.elT <= 0) {
+      ai.elT = ai.swap || 5;
+      const cy = ['fire','earth','water','lightning','air','ice','lava'];
+      e.element = cy[(cy.indexOf(e.element) + 1) % cy.length];
+    }
   }
-  if (e.action && e.action.def.mode === 'charge' && e.action.charge > 0.65) relAct(e, e.action.id);
-  if (e.action && e.action.def.mode === 'hold' && e.action.t > 0.85) relAct(e, e.action.id);
-  const mv = !e.action ? (d > 290 ? Math.sign(dx) : d < 120 ? -Math.sign(dx) * 0.7 : 0) : 0;
-  e.vx = expL(e.vx, mv * (e.isBoss ? 240 : 200) * (e.slow > 0 ? 0.55 : 1), 8, dt);
-  e.ai.t -= dt;
-  if (e.ai.t <= 0 && !e.action) {
+  // Smart jump-dodge against incoming player projectiles on higher missions!
+  if (ai.jumpCd > 0) ai.jumpCd -= dt;
+  if (ai.dodge > 0 && e.onGround && (ai.jumpCd || 0) <= 0 && !e.action) {
+    for (let pi = 0; pi < S.projs.length; pi++) {
+      const pr = S.projs[pi];
+      if (pr.team === 'player' && Math.abs(pr.x - e.x) < 165 && Math.sign(pr.vx) === Math.sign(e.x - pr.x) && pr.y > GROUND_Y - 115) {
+        if (Math.random() < ai.dodge * 0.25) { e.vy = -640; e.onGround = false; ai.jumpCd = 1.1; break; }
+      }
+    }
+  }
+  if (e.action && e.action.def.mode === 'charge' && e.action.charge > (ai.chg || 0.65)) relAct(e, e.action.id);
+  if (e.action && e.action.def.mode === 'hold' && e.action.t > (ai.hld || 0.85)) relAct(e, e.action.id);
+  const prefLo = e.element === 'air' ? 140 : 120;
+  const mv = !e.action ? (d > 290 ? Math.sign(dx) : d < prefLo ? -Math.sign(dx) * 0.72 : 0) : 0;
+  const baseSpd = ai.spd || (e.isBoss ? 240 : 200);
+  e.vx = expL(e.vx, mv * baseSpd * (e.slow > 0 ? 0.55 : 1), 8, dt);
+  ai.t -= dt;
+  if (ai.t <= 0 && !e.action) {
     const ls = ABS[e.element];
-    const pk = d > 310 ? ls[1] : d < 160 ? ls[0] : ls[Math.floor(Math.random() * Math.min(4, ls.length))];
+    const pk = d > 310 ? ls[1] : d < 155 ? ls[0] : ls[Math.floor(Math.random() * Math.min(ls.length, (ai.tier || 0) >= 4 ? ls.length : 4))];
     if (startAct(e, pk.id)) {
-      e.ai.t = e.isBoss ? rand(1.0, 1.5) : rand(1.5, 2.3);
-      if (pk.mode === 'repeat') setTimeout(() => { if (!e.dead) relAct(e, pk.id); }, 220);
-    } else e.ai.t = 0.35;
+      const lo = ai.cdMin || (e.isBoss ? 1.0 : 1.5), hi = ai.cdMax || (e.isBoss ? 1.5 : 2.3);
+      ai.t = rand(lo, hi);
+      if (pk.mode === 'repeat') setTimeout(() => { if (!e.dead) relAct(e, pk.id); }, ai.tier >= 5 ? 360 : 220);
+    } else ai.t = 0.35;
   }
 }
 
@@ -4060,7 +4165,7 @@ function stepWorld(dt) {
     const e = S.effects[i]; e.life += dt; if (e.life >= e.max) { S.effects.splice(i, 1); continue; }
     S.curSrc = { owner: e.owner, team: e.team, teamCode: teamCode(e.team), roundId: e.roundId || S.roundId };
     if (e.kind === 'ice_ridge') {
-      const dist = clamp(e.life / e.max, 0, 1) * 320;
+      const dist = clamp(e.life / 0.72, 0, 1) * 320;
       const fx = e.x + e.dir * dist;
       if (S.vfx.air.hasFire) {
         const gx = (fx - S.vfx.air.x0) / S.vfx.air.cw, gy = (GROUND_Y - 46 - S.vfx.air.y0) / S.vfx.air.ch;
@@ -4218,7 +4323,7 @@ function render(dt) {
 
   let tgtX = S.player.x;
   if (S.mode === 'training') tgtX = S.player.x * 0.56 + S.bag.hx * 0.44;
-  else if (S.mode === 'battlefield' && S.enemies.length) { const a = S.enemies.find(e => !e.dead); if (a) tgtX = (S.player.x + a.x) * 0.5; }
+  else if ((S.mode === 'battlefield' || S.mode === 'missions') && S.enemies.length) { const a = S.enemies.find(e => !e.dead); if (a) tgtX = (S.player.x + a.x) * 0.5; }
   else if (S.mode === 'duel' && S.opp && !S.opp.dead) tgtX = (S.player.x + S.opp.x) * 0.5;
   const hw = (vW / sc) * 0.5;
   S.camX = expL(S.camX, clamp(tgtX, Math.min(WORLD_W * 0.5, hw), Math.max(WORLD_W * 0.5, WORLD_W - hw)), 6.5, dt);
@@ -4282,9 +4387,11 @@ function render(dt) {
   for (const e of S.effects) {
     const t = e.life / e.max;
     if (e.kind === 'ice_ridge') {
+      const growT = clamp(e.life / 0.72, 0, 1);
+      const shrink = e.max - e.life < 0.4 ? clamp((e.max - e.life) / 0.4, 0, 1) : 1;
       for (let k = 0; k < 5; k++) {
-        const st = t * 5 - k * 0.55; if (st <= 0) continue;
-        const h = (68 + (k % 2) * 34) * Math.min(1, st * 2) * (t > 0.72 ? (1 - t) / 0.28 : 1);
+        const st = growT * 5 - k * 0.55; if (st <= 0) continue;
+        const h = (68 + (k % 2) * 34) * Math.min(1, st * 2) * shrink;
         const rx = e.x + e.dir * k * 66;
         ctx.fillStyle = '#bae6fd'; ctx.strokeStyle = '#082f49'; ctx.lineWidth = 2.1;
         ctx.beginPath(); ctx.moveTo(rx - 24, GROUND_Y); ctx.lineTo(rx - 6, GROUND_Y - h * 0.78); ctx.lineTo(rx, GROUND_Y - h); ctx.lineTo(rx + 20, GROUND_Y); ctx.closePath(); ctx.fill(); ctx.stroke();
@@ -4351,30 +4458,65 @@ function clearInputs() {
   Audio.stopSus();
 }
 function setMode(m, skipModal) {
-  clearInputs(); S.mode = m; S.roundId++; S.castBudgets.clear();
+  clearInputs(); S.mode = m; S.roundId++; S.castBudgets.clear(); S.autoRel = null;
   S.projs = []; S.effects = []; S.platforms = []; S.stones = []; S.sources = []; S.vfx.clear(); S.enemies = [];
-  S.player.clearAct(); S.player.hp = S.player.maxHp = 100; S.player.dead = false; S.player.burn = S.player.slow = S.player.stun = 0;
+  S.missionBannerT = 0; S.missionClearT = 0;
+  S.player.clearAct(); S.player.hp = S.player.maxHp = 100; S.player.dead = false; S.player.burn = S.player.slow = S.player.stun = S.player.wet = 0;
   S.player.x = 380; S.player.y = GROUND_Y; S.player.vx = S.player.vy = 0; S.player.facing = 1;
   document.getElementById('defeatModal').classList.add('hidden');
+  document.getElementById('btnM1').classList.toggle('hidden', m !== 'missions');
+  document.getElementById('defeatTitle').textContent = 'Fallen';
+  document.getElementById('btnRespawn').textContent = m === 'missions' ? 'Retry Mission' : 'Respawn';
   document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('active', b.dataset.mode === m));
   document.getElementById('combatHud').classList.toggle('hidden', m === 'training');
   document.getElementById('waveWrap').classList.toggle('hidden', m !== 'battlefield');
   document.getElementById('oppWrap').classList.toggle('hidden', m !== 'duel');
   if (m === 'training') { S.bag.reset(); document.getElementById('duelModal').classList.add('hidden'); }
+  else if (m === 'missions') { document.getElementById('duelModal').classList.add('hidden'); spawnMission(S.mission || 1, false); }
   else if (m === 'battlefield') { S.score = 0; spawnWave(1); document.getElementById('duelModal').classList.add('hidden'); }
   else if (m === 'duel' && !skipModal) { document.getElementById('duelModal').classList.remove('hidden'); if (Net.status === 'offline' && Net.url) Net.connect(Net.url, !!Net.room); }
   Net.ui();
   if (typeof Presence !== 'undefined') Presence.ping();
 }
 
+function detectReaction() {
+  const el = S.player.element;
+  // Priority: Lava+Water -> Obsidian, Ice+Fire -> Melt, Wet+Lightning -> Shock, Fire+Air -> Fan!
+  let hasLava = false;
+  for (let i = 0; i < S.vfx.lava.length; i++) if (S.vfx.lava[i].temp > 0.28) { hasLava = true; break; }
+  if (hasLava && el !== 'water') return { el: 'water', ab: 'w_wave', hold: 0.65, col: '#0891b2', txt: '💧 Water · OBSIDIAN! (F)' };
+  const hasIce = S.effects.some(e => e.kind === 'ice_ridge' || e.kind === 'ice_shatter') || S.vfx.liquid.some(w => w.freeze > 0.35);
+  if (hasIce && el !== 'fire') return { el: 'fire', ab: 'fire_stream', hold: 0.65, col: '#ea580c', txt: '🔥 Fire · MELT! (F)' };
+  const hasWet = (S.mode === 'training' && !S.bag.dead && (S.bag.wet || 0) > 0.2) || S.enemies.some(e => !e.dead && (e.wet || 0) > 0.2) || (S.opp && !S.opp.dead && (S.opp.wet || 0) > 0.2);
+  if (hasWet && el !== 'lightning') return { el: 'lightning', ab: 'l_bolt', hold: 0.28, col: '#4f46e5', txt: '⚡ Lightning · SHOCK! (F)' };
+  if (S.vfx.air.hasFire && el !== 'air') return { el: 'air', ab: 'a_tornado', hold: 0, col: '#475569', txt: '💨 Air · FAN! (F)' };
+  return null;
+}
+function triggerReaction() {
+  const r = detectReaction();
+  if (!r || S.player.dead) return false;
+  setEl(r.el);
+  if (startAct(S.player, r.ab)) {
+    if (r.hold > 0) {
+      S.held.add(r.ab);
+      S.autoRel = { id: r.ab, t: r.hold };
+    }
+    return true;
+  }
+  return false;
+}
+
 bindMv('btnL', 'l'); bindMv('btnR', 'r'); bindMv('btnJ', 'j');
 document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { Audio.unlock(); setMode(b.dataset.mode); });
 document.querySelectorAll('#elTabs .pill').forEach(b => b.onclick = () => { Audio.unlock(); setEl(b.dataset.el); });
 document.getElementById('subBtn').onclick = () => { Audio.unlock(); const m = EL[S.player.element]; if (m.sub) setEl(S.player.element === m.base ? m.sub : m.base); };
+document.getElementById('reactBtn').onclick = () => { Audio.unlock(); triggerReaction(); };
+document.getElementById('btnCombos').onclick = () => { document.getElementById('comboCard').classList.toggle('hidden'); };
 document.getElementById('btnSlow').onclick = () => { S.slowMo = !S.slowMo; const b = document.getElementById('btnSlow'); b.textContent = S.slowMo ? '0.25×' : '1×'; b.classList.toggle('active', S.slowMo); };
 document.getElementById('btnMute').onclick = () => { Audio.unlock(); Audio.muted = !Audio.muted; if (Audio.muted) Audio.stopSus(); const b = document.getElementById('btnMute'); b.textContent = Audio.muted ? '🔇' : '🔊'; b.classList.toggle('muted', Audio.muted); };
 document.getElementById('btnReset').onclick = () => setMode(S.mode, true);
-document.getElementById('btnRespawn').onclick = () => setMode('battlefield');
+document.getElementById('btnRespawn').onclick = () => { if (S.mode === 'missions') spawnMission(S.mission, false); else setMode('battlefield'); };
+document.getElementById('btnM1').onclick = () => { S.mission = 1; spawnMission(1, false); };
 document.getElementById('btnTrain').onclick = () => setMode('training');
 document.getElementById('btnCloseDuel').onclick = () => document.getElementById('duelModal').classList.add('hidden');
 document.getElementById('btnConn').onclick = () => Net.connect(document.getElementById('srvInp').value);
@@ -4408,6 +4550,7 @@ addEventListener('keydown', e => {
   else if (k === 'w' || k === 'arrowup' || k === ' ') S.inp.j = true;
   else if (k === 'm') document.getElementById('btnMute').click();
   else if (k === 't') document.getElementById('btnSlow').click();
+  else if (k === 'f') triggerReaction();
   else if (k === 'q' || k === 'e') { const bs = ['fire','water','earth','air']; setEl(bs[(bs.indexOf(EL[S.player.element].base) + (k === 'e' ? 1 : 3)) % 4]); }
   else if (k === 'r') document.getElementById('subBtn').click();
   else {
@@ -4440,13 +4583,42 @@ document.addEventListener('visibilitychange', () => {
 function tickFixed(dt) {
   if (S.hitstop > 0) { S.hitstop -= dt; S.shake = Math.max(0, S.shake - dt * 20); return; }
   S.time += dt; S.shake = Math.max(0, S.shake - dt * 28);
+  if (S.missionBannerT > 0) S.missionBannerT = Math.max(0, S.missionBannerT - dt);
+  if (S.autoRel) {
+    S.autoRel.t -= dt;
+    if (S.autoRel.t <= 0) { const id = S.autoRel.id; S.autoRel = null; S.held.delete(id); relAct(S.player, id); }
+  }
   stepFighter(S.player, dt, (S.inp.r ? 1 : 0) - (S.inp.l ? 1 : 0), S.inp.j);
   if (S.mode === 'training') S.bag.update(dt);
-  else if (S.mode === 'battlefield') {
+  else if (S.mode === 'missions') {
+    const foe = S.enemies[0];
+    if (foe && !foe.dead) { stepAI(foe, dt); stepFighter(foe, dt, 0, false); }
+    else if (foe && foe.dead && !S.player.dead) {
+      if (S.missionClearT <= 0) {
+        if (S.mission > S.bestMission) {
+          S.bestMission = S.mission;
+          try { window.localStorage.setItem('ember_best_mission', String(S.bestMission)); } catch (_) {}
+        }
+        const nx = missionSpec(S.mission + 1);
+        S.missionBanner = 'CLEARED';
+        S.missionSub = `NEXT: M${nx.num} ${nx.name.toUpperCase()} (${nx.el.toUpperCase()})`;
+        S.missionBannerT = 1.85;
+        S.missionClearT = 1.85;
+      } else {
+        S.missionClearT -= dt;
+        if (S.missionClearT <= 0) spawnMission(S.mission + 1, true);
+      }
+    }
+    if (S.player.dead) {
+      document.getElementById('defeatTitle').textContent = `Mission ${S.mission} Failed`;
+      document.getElementById('defeatTxt').textContent = `${S.missionName}${S.bestMission ? ` · Best Cleared: M${S.bestMission}` : ''}`;
+      document.getElementById('defeatModal').classList.remove('hidden');
+    }
+  } else if (S.mode === 'battlefield') {
     let al = 0;
     for (const e of S.enemies) { if (!e.dead) { al++; stepAI(e, dt); stepFighter(e, dt, 0, false); } else if (!e.scored) { e.scored = true; S.score += e.isBoss ? 500 : 120; } }
     if (!al && !S.player.dead && (S.waveT += dt) > 1.2) { S.waveT = 0; S.player.hp = Math.min(S.player.maxHp, S.player.hp + 25); spawnWave(S.wave + 1); }
-    if (S.player.dead) { document.getElementById('defeatModal').classList.remove('hidden'); document.getElementById('defeatTxt').textContent = `Wave ${S.wave} · Score ${S.score}`; }
+    if (S.player.dead) { document.getElementById('defeatTitle').textContent = 'Fallen'; document.getElementById('defeatModal').classList.remove('hidden'); document.getElementById('defeatTxt').textContent = `Wave ${S.wave} · Score ${S.score}`; }
   } else if (S.mode === 'duel') { Net.tick(dt); if (S.opp && !S.opp.dead) stepFighter(S.opp, dt, 0, false); }
   stepWorld(dt); S.curSrc = _NO_SRC; S.vfx.update(dt); stepElementContacts(dt);
 }
@@ -4466,9 +4638,38 @@ function loop(ts) {
   document.getElementById('scoreTxt').textContent = S.score;
   document.getElementById('duelScoreTxt').textContent = `${S.duelScore[0]}–${S.duelScore[1]}`;
   if (S.opp) document.getElementById('oHp').style.width = `${clamp(S.opp.hp / S.opp.maxHp * 100, 0, 100)}%`;
-  const boss = S.enemies.find(e => e.isBoss && !e.dead);
-  document.getElementById('bossHud').classList.toggle('hidden', !(S.mode === 'battlefield' && boss));
-  if (boss) { document.getElementById('bossLbl').textContent = `GRAND MASTER ASH · ${boss.element.toUpperCase()}`; document.getElementById('bossFill').style.width = `${boss.hp / boss.maxHp * 100}%`; }
+
+  const mFoe = S.mode === 'missions' ? S.enemies[0] : null;
+  const boss = S.mode === 'battlefield' ? S.enemies.find(e => e.isBoss && !e.dead) : null;
+  const showBar = (S.mode === 'missions' && mFoe) || (S.mode === 'battlefield' && boss);
+  document.getElementById('bossHud').classList.toggle('hidden', !showBar);
+  if (S.mode === 'missions' && mFoe) {
+    document.getElementById('bossLbl').textContent = `M${S.mission} · ${S.missionName.toUpperCase()} · ${mFoe.element.toUpperCase()}`;
+    document.getElementById('bossFill').style.width = `${clamp(mFoe.hp / mFoe.maxHp * 100, 0, 100)}%`;
+  } else if (boss) {
+    document.getElementById('bossLbl').textContent = `GRAND MASTER ASH · ${boss.element.toUpperCase()}`;
+    document.getElementById('bossFill').style.width = `${boss.hp / boss.maxHp * 100}%`;
+  }
+
+  // Mission start / cleared floating banner (shares #roundBanner cleanly when not in Duel countdown)
+  if (S.mode === 'missions' && S.missionBannerT > 0) {
+    const rb = document.getElementById('roundBanner');
+    rb.classList.remove('hidden');
+    rb.innerHTML = `${S.missionBanner}<small>${S.missionSub}</small>`;
+  } else if (S.mode === 'missions') {
+    document.getElementById('roundBanner').classList.add('hidden');
+  }
+
+  // Contextual 1-tap reaction primer pill
+  const rBtn = document.getElementById('reactBtn');
+  const rx = detectReaction();
+  if (rx && !S.player.dead) {
+    rBtn.classList.remove('hidden');
+    rBtn.style.setProperty('--rc', rx.col);
+    rBtn.textContent = rx.txt;
+  } else {
+    rBtn.classList.add('hidden');
+  }
 
   const cue = document.getElementById('comboCue');
   const showCue = S.player.element === 'fire' && (S.player.skyfallWin > 0 || !S.player.onGround);
