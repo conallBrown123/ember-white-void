@@ -1341,10 +1341,11 @@ function solveIK(ax, ay, tx, ty, L1, L2, bend) {
 
 function neutralPose() {
   return {
-    hx: 0, hy: 0, lean: 0.01, head: 0,
+    hx: 0, hy: 0, lean: 0.01, head: 0, twist: 0,
     fhx: 8, fhy: -48.5, bhx: -7, bhy: -48,
     ffx: 10, ffy: 0, bfx: -10, bfy: 0,
     fKb: -1, bKb: -1, fEb: 1, bEb: 1, sy: 1,
+    fToe: 0, bToe: 0,
   };
 }
 
@@ -1354,14 +1355,20 @@ class Fighter {
     this.team = o.team || 'player';
     this.isBoss = !!o.isBoss;
     this.x = o.x || 380; this.y = GROUND_Y; this.vx = 0; this.vy = 0;
-    this.facing = o.facing || 1; this.onGround = true;
+    this.facing = o.facing || 1; this.prevFacing = this.facing; this.onGround = true;
     this.element = o.element || 'fire';
     this.hp = o.hp || 100; this.maxHp = o.maxHp || 100;
     this.dead = false; this.hitFlash = 0; this.stun = 0; this.slow = 0; this.burn = 0; this.burnT = 0;
+    this.recoilT = 0; this.recoilDir = -1; this.landT = 0; this.turnT = 0;
+    this.handF = 'open'; this.handB = 'open';
     this.gen = 1;
     this.breath = rand(0, 6.28); this.walk = 0;
     this.pose = neutralPose(); this.tgt = neutralPose(); this.rate = 14;
-    this.j = { hip:{x:0,y:0}, sh:{x:0,y:0}, hd:{x:0,y:0}, fk:{x:0,y:0}, ff:{x:0,y:0}, bk:{x:0,y:0}, bf:{x:0,y:0}, fe:{x:0,y:0}, fh:{x:0,y:0}, be:{x:0,y:0}, bh:{x:0,y:0} };
+    this.j = {
+      hip:{x:0,y:0}, sh:{x:0,y:0}, shF:{x:0,y:0}, shB:{x:0,y:0}, hd:{x:0,y:0},
+      fk:{x:0,y:0}, ff:{x:0,y:0}, bk:{x:0,y:0}, bf:{x:0,y:0},
+      fe:{x:0,y:0}, fh:{x:0,y:0}, be:{x:0,y:0}, bh:{x:0,y:0},
+    };
     this.action = null;
     this.cd = {}; this.sigCd = {}; // shared signature cooldown map
     this.comboStep = 0; this.comboT = 0;
@@ -1392,6 +1399,8 @@ class Fighter {
     if (this.dead) return;
     if (!(S.mode === 'duel' && Net.status === 'live')) this.hp = Math.max(0, this.hp - n);
     this.hitFlash = 0.14;
+    this.recoilT = clamp(0.18 + n * 0.004, 0.18, 0.34);
+    this.recoilDir = kbX ? Math.sign(kbX) * this.facing : -1;
     const ks = this.isBoss ? 0.42 : 1;
     this.vx += (kbX || 0) * ks;
     if (kbY) { this.vy = Math.min(this.vy, kbY * ks); if (kbY < -80) this.onGround = false; }
@@ -1408,14 +1417,14 @@ class Fighter {
     }
   }
   smear(col, isKick, step) {
-    if (this.smears.length > 5) this.smears.shift();
+    if (this.smears.length > 6) this.smears.shift();
     const j = this.j;
     if (isKick) {
       const k = step === 2 ? j.bk : j.fk, ft = step === 2 ? j.bf : j.ff;
-      this.smears.push({ l: 0, m: 0.14, col, sx: j.hip.x, sy: j.hip.y, ex: k.x, ey: k.y, hx: ft.x, hy: ft.y });
+      this.smears.push({ l: 0, m: 0.15, col, sx: j.hip.x, sy: j.hip.y, ex: k.x, ey: k.y, hx: ft.x, hy: ft.y });
     } else {
-      const e = step === 0 ? j.be : j.fe, h = step === 0 ? j.bh : j.fh;
-      this.smears.push({ l: 0, m: 0.14, col, sx: j.sh.x, sy: j.sh.y, ex: e.x, ey: e.y, hx: h.x, hy: h.y });
+      const sh = step === 0 ? j.shB : j.shF, e = step === 0 ? j.be : j.fe, h = step === 0 ? j.bh : j.fh;
+      this.smears.push({ l: 0, m: 0.14, col, sx: sh.x, sy: sh.y, ex: e.x, ey: e.y, hx: h.x, hy: h.y });
     }
   }
   updateIK() {
@@ -1423,15 +1432,21 @@ class Fighter {
     const hx = this.x + p.hx * f, hy = this.y - RIG.hipH * p.sy + p.hy;
     const ta = p.lean * f;
     const sx = hx + Math.sin(ta) * RIG.torso, sy = hy - Math.cos(ta) * RIG.torso;
+    // Shoulder depth twist: shifts lead & rear shoulder horizontally for readable 3D martial torque
+    const tw = (p.twist || 0) * 6.5 * f;
+    const shFx = sx + tw, shFy = sy;
+    const shBx = sx - tw, shBy = sy;
     const ha = ta + p.head * f;
     const hdx = sx + Math.sin(ha) * (RIG.neck + RIG.headR * 0.72);
     const hdy = sy - Math.cos(ha) * (RIG.neck + RIG.headR * 0.72);
     const fL = solveIK(hx, hy, this.x + p.ffx * f, this.y + p.ffy, RIG.thigh, RIG.shin, f * p.fKb);
     const bL = solveIK(hx, hy, this.x + p.bfx * f, this.y + p.bfy, RIG.thigh, RIG.shin, f * p.bKb);
-    const fA = solveIK(sx, sy, sx + p.fhx * f, sy - p.fhy, RIG.uArm, RIG.fArm, f * p.fEb);
-    const bA = solveIK(sx, sy, sx + p.bhx * f, sy - p.bhy, RIG.uArm, RIG.fArm, f * p.bEb);
+    const fA = solveIK(shFx, shFy, shFx + p.fhx * f, shFy - p.fhy, RIG.uArm, RIG.fArm, f * p.fEb);
+    const bA = solveIK(shBx, shBy, shBx + p.bhx * f, shBy - p.bhy, RIG.uArm, RIG.fArm, f * p.bEb);
     const j = this.j;
-    j.hip.x = hx; j.hip.y = hy; j.sh.x = sx; j.sh.y = sy; j.hd.x = hdx; j.hd.y = hdy;
+    j.hip.x = hx; j.hip.y = hy; j.sh.x = sx; j.sh.y = sy;
+    j.shF.x = shFx; j.shF.y = shFy; j.shB.x = shBx; j.shB.y = shBy;
+    j.hd.x = hdx; j.hd.y = hdy;
     j.fk.x = fL.jx; j.fk.y = fL.jy; j.ff.x = fL.ex; j.ff.y = fL.ey;
     j.bk.x = bL.jx; j.bk.y = bL.jy; j.bf.x = bL.ex; j.bf.y = bL.ey;
     j.fe.x = fA.jx; j.fe.y = fA.jy; j.fh.x = fA.ex; j.fh.y = fA.ey;
@@ -1439,39 +1454,115 @@ class Fighter {
   }
   updatePose(dt, mDir) {
     this.breath += dt * 2.1;
+    if (this.facing !== this.prevFacing) { this.prevFacing = this.facing; this.turnT = 0.11; }
+    if (this.turnT > 0) this.turnT = Math.max(0, this.turnT - dt);
+    if (this.landT > 0) this.landT = Math.max(0, this.landT - dt);
+    if (this.recoilT > 0) this.recoilT = Math.max(0, this.recoilT - dt);
+
     const br = Math.sin(this.breath), spd = clamp(Math.abs(this.vx) / 290, 0, 1), p = this.tgt;
-    if (this.action) {
+    p.fKb = -1; p.bKb = -1; p.fEb = 1; p.bEb = 1; p.twist = 0; p.fToe = 0; p.bToe = 0;
+    this.handF = 'open'; this.handB = 'open';
+
+    if (this.recoilT > 0 && (!this.action || this.stun > 0)) {
+      // Dynamic hit-stagger recoil away from incoming blow!
+      const k = clamp(this.recoilT / 0.22, 0, 1);
+      const rd = this.recoilDir; // +1 means pushed forward, -1 means pushed backward relative to facing
+      p.hx = rd * 12 * k; p.hy = 9 * k; p.lean = -rd * 0.36 * k; p.head = -rd * 0.28 * k;
+      p.twist = -rd * 0.55 * k;
+      p.fhx = -rd * 16 + 10; p.fhy = 12 * k - 10;
+      p.bhx = -rd * 22 - 6; p.bhy = 6 * k - 14;
+      p.ffx = 20; p.ffy = 0; p.bfx = -22; p.bfy = 0;
+      p.fToe = rd > 0 ? 0.45 : 0; p.bToe = rd < 0 ? 0.45 : 0;
+      p.sy = 0.96; this.rate = 26;
+    } else if (this.action) {
       poseAction(this, this.action);
     } else if (!this.onGround) {
-      const up = this.vy < 0;
-      p.hx = 0; p.hy = 2; p.lean = up ? 0.16 : -0.05; p.head = -0.08;
-      p.fhx = 18; p.fhy = up ? 10 : -8; p.bhx = -18; p.bhy = up ? -12 : 4;
-      p.ffx = up ? 16 : 12; p.ffy = up ? -16 : -5; p.bfx = up ? -18 : -10; p.bfy = up ? -8 : -14;
-      p.fKb = -1; p.bKb = -1; p.fEb = 1; p.bEb = 1; p.sy = 0.97; this.rate = 11;
+      // 3-phase jump arc: explosive takeoff stretch -> athletic apex tuck -> landing brace
+      if (this.vy < -220) {
+        p.hx = 0; p.hy = -2; p.lean = 0.20; p.head = -0.1; p.twist = 0.2;
+        p.fhx = 20; p.fhy = 14; p.bhx = -18; p.bhy = -16;
+        p.ffx = 18; p.ffy = -20; p.bfx = -16; p.bfy = -4;
+        p.fToe = 0.45; p.bToe = 0.7; p.sy = 1.03; this.rate = 14;
+      } else if (Math.abs(this.vy) <= 220) {
+        p.hx = 0; p.hy = 4; p.lean = 0.14; p.head = -0.06; p.twist = 0.1;
+        p.fhx = 18; p.fhy = 2; p.bhx = -18; p.bhy = -4;
+        p.ffx = 20; p.ffy = -22; p.bfx = -16; p.bfy = -18;
+        p.fToe = 0.35; p.bToe = 0.4; p.sy = 0.95; this.rate = 12;
+      } else {
+        p.hx = 0; p.hy = 2; p.lean = 0.08; p.head = 0.08; p.twist = -0.1;
+        p.fhx = 22; p.fhy = -12; p.bhx = -22; p.bhy = 6;
+        p.ffx = 14; p.ffy = -4; p.bfx = -12; p.bfy = -16;
+        p.fToe = 0.25; p.bToe = 0.3; p.sy = 0.98; this.rate = 11;
+      }
     } else if (spd > 0.08) {
       const st = EL[this.element].style;
-      this.walk += dt * (7.5 + spd * 5.2);
+      const fwd = mDir !== 0 ? Math.sign(mDir) * this.facing : 1;
+      this.walk += dt * (st === 'hunggar' ? 6.8 : st === 'taichi' ? 6.2 : st === 'bagua' ? 8.8 : 8.2) + dt * spd * 4.8;
       const s = Math.sin(this.walk), c = Math.cos(this.walk);
-      const stride = st === 'hunggar' ? 24 : st === 'taichi' ? 22 : 30;
-      p.hx = 0; p.hy = (st === 'hunggar' ? 7 : 3) - Math.abs(s) * (st === 'taichi' ? 2.5 : 5.5) * spd;
-      p.lean = (st === 'shaolin' ? 0.24 : st === 'bagua' ? 0.18 : 0.12) * (mDir !== 0 ? Math.sign(mDir) * this.facing : 1);
-      p.head = -p.lean * 0.4;
-      p.ffx = s * stride * spd; p.ffy = Math.min(0, -c * 14 * spd);
-      p.bfx = -s * stride * spd; p.bfy = Math.min(0, c * 14 * spd);
-      p.fhx = 12 - s * 18; p.fhy = -20 + Math.abs(s) * 8;
-      p.bhx = -12 + s * 18; p.bhy = -20 + Math.abs(c) * 8;
-      p.fKb = -1; p.bKb = -1; p.fEb = 1; p.bEb = 1; p.sy = 1; this.rate = 16;
+      if (st === 'shaolin') {
+        // Driving Northern Shaolin stride — purposeful lean, pumping fists
+        p.hx = 2 * fwd; p.hy = 4 - Math.abs(s) * 6.5 * spd;
+        p.lean = 0.24 * fwd; p.head = -p.lean * 0.45; p.twist = -s * 0.42 * spd;
+        p.ffx = s * 32 * spd; p.ffy = Math.min(0, -c * 17 * spd);
+        p.bfx = -s * 32 * spd; p.bfy = Math.min(0, c * 17 * spd);
+        p.fhx = 16 - s * 22; p.fhy = -18 + Math.abs(s) * 9;
+        p.bhx = -10 + s * 22; p.bhy = -18 + Math.abs(c) * 9;
+        p.fToe = s < -0.2 ? 0.45 : 0; p.bToe = s > 0.2 ? 0.45 : 0;
+        this.handF = 'fist'; this.handB = 'fist';
+      } else if (st === 'taichi') {
+        // Smooth flowing Tai Chi glide — level hips, sweeping relaxed palms
+        p.hx = 0; p.hy = 6 - Math.abs(s) * 2.2 * spd;
+        p.lean = 0.09 * fwd; p.head = -0.04; p.twist = Math.sin(this.walk) * 0.35 * spd;
+        p.ffx = s * 23 * spd; p.ffy = Math.min(0, -c * 10 * spd);
+        p.bfx = -s * 23 * spd; p.bfy = Math.min(0, c * 10 * spd);
+        p.fhx = 18 - s * 14; p.fhy = -22 + c * 9;
+        p.bhx = -8 + s * 14; p.bhy = -20 - c * 9;
+        p.fToe = s < -0.4 ? 0.22 : 0; p.bToe = s > 0.4 ? 0.22 : 0;
+      } else if (st === 'hunggar') {
+        // Heavy rooted Hung Gar step — low center of gravity, grounded flat feet
+        p.hx = 0; p.hy = 10 - Math.abs(s) * 3.0 * spd;
+        p.lean = 0.14 * fwd; p.head = -0.08; p.twist = -s * 0.28 * spd;
+        p.ffx = s * 25 * spd + 3; p.ffy = Math.min(0, -c * 9 * spd);
+        p.bfx = -s * 25 * spd - 3; p.bfy = Math.min(0, c * 9 * spd);
+        p.fhx = 15 - s * 12; p.fhy = -24 + Math.abs(s) * 4;
+        p.bhx = -12 + s * 12; p.bhy = -24 + Math.abs(c) * 4;
+        this.handF = 'fist'; this.handB = 'fist';
+      } else {
+        // Agile Ba Gua Zhang circular walk — leaning turn, fluid high-clearance step
+        p.hx = 2 * fwd; p.hy = 5 - Math.abs(s) * 5.2 * spd;
+        p.lean = 0.20 * fwd; p.head = -p.lean * 0.5; p.twist = s * 0.52 * spd;
+        p.ffx = s * 28 * spd; p.ffy = Math.min(0, -c * 16 * spd);
+        p.bfx = -s * 28 * spd; p.bfy = Math.min(0, c * 16 * spd);
+        p.fhx = 20 - s * 16; p.fhy = -16 + c * 10;
+        p.bhx = -16 + s * 16; p.bhy = -20 - c * 10;
+        p.fToe = s < -0.15 ? 0.35 : 0; p.bToe = s > 0.15 ? 0.35 : 0;
+      }
+      p.sy = 1; this.rate = 16;
     } else {
-      // Bare relaxed upright neutral stance — arms hang naturally down
-      p.hx = Math.sin(this.breath * 0.45) * 1.3; p.hy = br * 0.8;
+      // Bare relaxed upright neutral stance — arms hang naturally down (no permanent crouch!)
+      p.hx = Math.sin(this.breath * 0.45) * 1.4; p.hy = br * 0.9;
       p.lean = 0.012 + Math.sin(this.breath * 0.45) * 0.008; p.head = -p.lean * 0.4;
+      p.twist = Math.sin(this.breath * 0.45) * 0.06;
       p.fhx = 8 + br * 0.5; p.fhy = -48.5 - br * 0.3;
       p.bhx = -7 - br * 0.4; p.bhy = -48 - br * 0.3;
       p.ffx = 10; p.ffy = 0; p.bfx = -10; p.bfy = 0;
-      p.fKb = -1; p.bKb = -1; p.fEb = 1; p.bEb = 1; p.sy = 1; this.rate = 9;
+      p.sy = 1; this.rate = 9;
     }
+
+    // Add brief landing squash-and-recover + directional turn weight shift
+    if (this.landT > 0 && !this.action) {
+      const lk = Math.sin((this.landT / 0.15) * Math.PI);
+      p.hy += 14 * lk; p.lean += 0.11 * lk; p.ffx += 5 * lk; p.bfx -= 5 * lk; p.sy = 1 - 0.05 * lk;
+      this.rate = Math.max(this.rate, 22);
+    }
+    if (this.turnT > 0 && !this.action) {
+      p.twist -= 0.42 * (this.turnT / 0.11);
+    }
+
     const c = this.pose, r = this.rate;
-    for (const k of ['hx','hy','lean','head','fhx','fhy','bhx','bhy','ffx','ffy','bfx','bfy','sy']) c[k] = expL(c[k], p[k], r, dt);
+    for (const k of ['hx','hy','lean','head','twist','fhx','fhy','bhx','bhy','ffx','ffy','bfx','bfy','sy','fToe','bToe']) {
+      c[k] = expL(c[k], p[k], r, dt);
+    }
     c.fKb = p.fKb; c.bKb = p.bKb; c.fEb = p.fEb; c.bEb = p.bEb;
     this.updateIK();
     for (let i = this.smears.length - 1; i >= 0; i--) {
@@ -1511,32 +1602,51 @@ class Fighter {
       ctx.beginPath(); ctx.arc(ax, ay, rA, 0, Math.PI * 2); ctx.fill();
       ctx.beginPath(); ctx.arc(bx, by, rB, 0, Math.PI * 2); ctx.fill();
     };
+    const drawFoot = (fx, fy, toe, col, sz) => {
+      // Bare articulated foot: flat when planted, angled/pointed downward during heel lift or kicks (mirrored for L/R)
+      const a = toe * 0.65;
+      const tx = fx + Math.cos(a) * f * sz, ty = fy + Math.sin(a) * sz;
+      limb(fx - f * 1.6, fy - 0.6, tx, ty, sz * 0.25, sz * 0.16, col);
+    };
+    const drawHand = (ex, ey, hx, hy, kind, col) => {
+      if (kind === 'fist') {
+        ctx.fillStyle = col; ctx.beginPath(); ctx.arc(hx, hy, 3.25, 0, Math.PI * 2); ctx.fill();
+      } else {
+        const ang = Math.atan2(hy - ey, hx - ex);
+        ctx.save(); ctx.translate(hx, hy); ctx.rotate(ang);
+        ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(1.6, 0, 3.8, 1.9, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+    };
 
-    limb(j.hip.x, j.hip.y, j.bk.x, j.bk.y, 4.8, 3.3, bInk);
-    limb(j.bk.x, j.bk.y, j.bf.x, j.bf.y, 3.3, 2.3, bInk);
-    limb(j.bf.x - f * 1.5, j.bf.y - 0.5, j.bf.x + f * 11, j.bf.y, 2.8, 1.8, bInk);
-    limb(j.sh.x, j.sh.y, j.be.x, j.be.y, 3.9, 2.8, bInk);
-    limb(j.be.x, j.be.y, j.bh.x, j.bh.y, 2.8, 2.2, bInk);
+    limb(j.hip.x, j.hip.y, j.bk.x, j.bk.y, 4.9, 3.4, bInk);
+    limb(j.bk.x, j.bk.y, j.bf.x, j.bf.y, 3.4, 2.3, bInk);
+    drawFoot(j.bf.x, j.bf.y, this.pose.bToe, bInk, 11.2);
+    limb(j.shB.x, j.shB.y, j.be.x, j.be.y, 3.9, 2.8, bInk);
+    limb(j.be.x, j.be.y, j.bh.x, j.bh.y, 2.8, 2.1, bInk);
+    if (this.action) drawHand(j.be.x, j.be.y, j.bh.x, j.bh.y, this.handB, bInk);
 
     const curve = this.pose.lean * 20 * f;
     const mx = (j.hip.x + j.sh.x) * 0.5 - curve * 0.5, my = (j.hip.y + j.sh.y) * 0.5;
     const dx = j.sh.x - j.hip.x, dy = j.sh.y - j.hip.y, l = Math.hypot(dx, dy) || 1;
     const nx = -dy / l, ny = dx / l;
+    const shW = 6.3 + Math.abs(this.pose.twist || 0) * 1.1;
     ctx.fillStyle = ink;
     ctx.beginPath();
-    ctx.moveTo(j.hip.x + nx * 4.4, j.hip.y + ny * 4.4);
-    ctx.quadraticCurveTo(mx + nx * 4.6, my + ny * 4.6, j.sh.x + nx * 6.2, j.sh.y + ny * 6.2);
-    ctx.lineTo(j.sh.x - nx * 6.2, j.sh.y - ny * 6.2);
-    ctx.quadraticCurveTo(mx - nx * 4.6, my - ny * 4.6, j.hip.x - nx * 4.4, j.hip.y - ny * 4.4);
+    ctx.moveTo(j.hip.x + nx * 4.5, j.hip.y + ny * 4.5);
+    ctx.quadraticCurveTo(mx + nx * 4.7, my + ny * 4.7, j.sh.x + nx * shW, j.sh.y + ny * shW);
+    ctx.lineTo(j.sh.x - nx * shW, j.sh.y - ny * shW);
+    ctx.quadraticCurveTo(mx - nx * 4.7, my - ny * 4.7, j.hip.x - nx * 4.5, j.hip.y - ny * 4.5);
     ctx.closePath(); ctx.fill();
     limb(j.sh.x, j.sh.y, j.hd.x, j.hd.y + 5, 3.0, 2.5, ink);
     ctx.beginPath(); ctx.arc(j.hd.x, j.hd.y, RIG.headR, 0, Math.PI * 2); ctx.fill();
 
-    limb(j.hip.x, j.hip.y, j.fk.x, j.fk.y, 5.1, 3.6, ink);
-    limb(j.fk.x, j.fk.y, j.ff.x, j.ff.y, 3.6, 2.5, ink);
-    limb(j.ff.x - f * 1.5, j.ff.y - 0.5, j.ff.x + f * 12, j.ff.y, 3.0, 1.9, ink);
-    limb(j.sh.x, j.sh.y, j.fe.x, j.fe.y, 4.1, 3.0, ink);
-    limb(j.fe.x, j.fe.y, j.fh.x, j.fh.y, 3.0, 2.3, ink);
+    limb(j.hip.x, j.hip.y, j.fk.x, j.fk.y, 5.2, 3.7, ink);
+    limb(j.fk.x, j.fk.y, j.ff.x, j.ff.y, 3.7, 2.5, ink);
+    drawFoot(j.ff.x, j.ff.y, this.pose.fToe, ink, 12);
+    limb(j.shF.x, j.shF.y, j.fe.x, j.fe.y, 4.1, 3.0, ink);
+    limb(j.fe.x, j.fe.y, j.fh.x, j.fh.y, 3.0, 2.2, ink);
+    if (this.action) drawHand(j.fe.x, j.fe.y, j.fh.x, j.fh.y, this.handF, ink);
 
     // Active charging visuals anchored cleanly to hands (NO idle gloves/emissions!)
     if (this.action && this.action.stage === 'control') {
@@ -1718,103 +1828,469 @@ function isStrikeId(id) {
   return id === 'strike' || id === 'l_strike' || id === 'w_strike' || id === 'i_strike' || id === 'e_strike' || id === 'v_strike' || id === 'a_strike';
 }
 
-function poseAction(f, a) {
-  const p = f.tgt, s = a.stage;
-  f.rate = s === 'release' ? 24 : s === 'init' ? 20 : s === 'recovery' ? 9 : 15;
-
-  if (isStrikeId(a.id)) {
-    // 4-limb sequence: 0=L-hand, 1=R-hand, 2=L-foot, 3=R-foot
-    const st = a.limb;
-    if (st === 0 || st === 1) {
-      const lead = st === 1;
-      if (s === 'prep') { p.hx = -5; p.hy = 6; p.lean = -0.09; p.fhx = lead ? -16 : 22; p.fhy = -6; p.bhx = lead ? 22 : -16; p.bhy = -6; p.ffx = 22; p.bfx = -20; p.ffy = 0; p.bfy = 0; }
-      else if (s === 'init' || s === 'control' || s === 'release') {
-        p.hx = 9; p.hy = 8; p.lean = 0.26; p.head = -0.14;
-        p.fhx = lead ? 50 : -14; p.fhy = lead ? 5 : -10;
-        p.bhx = lead ? -14 : 50; p.bhy = lead ? -10 : 5;
-        p.ffx = 28; p.bfx = -24; p.ffy = 0; p.bfy = 0;
-      } else Object.assign(p, neutralPose());
-    } else {
-      // Kicks (Earth uses low kick/stomp interpretation)
-      const isRight = st === 3;
-      const earthLow = a.id === 'e_strike';
-      if (s === 'prep') { p.hx = -4; p.hy = 8; p.lean = -0.12; p.ffx = isRight ? 8 : 16; p.ffy = isRight ? -24 : 0; p.bfx = isRight ? -10 : -8; p.bfy = isRight ? 0 : -22; }
-      else if (s === 'init' || s === 'control' || s === 'release') {
-        p.hx = 4; p.hy = earthLow ? 16 : 6; p.lean = earthLow ? 0.14 : -0.24; p.head = -p.lean * 0.5;
-        p.fhx = -18; p.fhy = 10; p.bhx = 20; p.bhy = -8;
-        if (earthLow && isRight) { p.ffx = 28; p.ffy = 0; p.bfx = -22; p.bfy = 0; } // grounded stomp!
-        else if (isRight) { p.ffx = 50; p.ffy = earthLow ? -18 : -44; p.bfx = -10; p.bfy = 0; p.fKb = 1; }
-        else { p.bfx = 46; p.bfy = earthLow ? -16 : -38; p.ffx = -10; p.ffy = 0; p.bKb = 1; }
-      } else Object.assign(p, neutralPose());
-    }
-  } else if (a.id === 'fire_blast' || a.id === 'l_bolt' || a.id === 'w_shot' || a.id === 'i_spear' || a.id === 'v_boulder' || a.id === 'a_blast') {
-    const ch = clamp(a.charge / 1.2, 0, 1);
-    if (s === 'prep' || s === 'init' || s === 'control') {
-      const wob = Math.sin(S.time * 18) * 2;
-      p.hx = -5; p.hy = 12 + ch * 4; p.lean = 0.08; p.head = -0.06;
-      p.fhx = 28 + wob; p.fhy = -10; p.bhx = 20 - wob * 0.5; p.bhy = -22;
-      p.ffx = 28; p.bfx = -26; p.ffy = 0; p.bfy = 0;
-    } else if (s === 'release') {
-      p.hx = 12; p.hy = 10; p.lean = 0.32; p.head = -0.2;
-      p.fhx = 50; p.fhy = 5; p.bhx = 38; p.bhy = -2;
-      p.ffx = 32; p.bfx = -30; p.ffy = 0; p.bfy = 0;
-    } else Object.assign(p, neutralPose());
-  } else if (a.id === 'fire_stream' || a.id === 'l_stream' || a.id === 'v_flow' || a.id === 'w_wave' || a.id === 'a_vortex') {
-    const v = Math.sin(S.time * 32) * 2;
-    const low = a.id === 'v_flow' || a.id === 'w_wave';
-    if (s === 'control') {
-      p.hx = 4; p.hy = low ? 18 : 12; p.lean = low ? 0.34 : 0.26; p.head = -0.16;
-      p.fhx = 48; p.fhy = (low ? -12 : 4) + v; p.bhx = 36; p.bhy = (low ? -20 : -4) - v;
-      p.ffx = 32; p.bfx = -32; p.ffy = 0; p.bfy = 0;
-    } else if (s === 'prep' || s === 'init') {
-      p.hx = -6; p.hy = 12; p.lean = -0.06; p.fhx = 12; p.fhy = -6; p.bhx = 4; p.bhy = -16;
-    } else Object.assign(p, neutralPose());
-  } else if (a.id === 'flame_sweep') {
-    // 8-beat rising sweeping kick: weight back -> bend support knee -> lift knee -> rotate hip -> extend upward-forward -> counterbalance -> recoil -> recover
-    if (s === 'prep') { p.hx = -6; p.hy = 10; p.lean = -0.14; p.ffx = 10; p.ffy = -26; p.bfx = -12; p.bfy = 0; p.fhx = -14; p.fhy = 12; p.bhx = 18; p.bhy = -8; }
-    else if (s === 'init') { p.hx = 2; p.hy = 6; p.lean = -0.28; p.head = 0.14; p.ffx = 36; p.ffy = -44; p.bfx = -10; p.bfy = 0; p.fKb = -1; p.fhx = -22; p.fhy = 10; p.bhx = 24; p.bhy = -12; }
-    else if (s === 'control' || s === 'release') {
-      p.hx = 4; p.hy = 2; p.lean = -0.4; p.head = 0.22;
-      p.fhx = -26; p.fhy = 14; p.bhx = 22; p.bhy = -14;
-      p.ffx = 52; p.ffy = -74; p.bfx = -8; p.bfy = 0; p.fKb = 1;
-    } else Object.assign(p, neutralPose());
-  } else if (a.id === 'skyfall') {
-    // Down-forward aiming posture while airborne (no hovering!)
-    const alt = a.burstsFired % 2 === 0;
-    p.hx = 2; p.hy = 2; p.lean = 0.34; p.head = 0.12;
-    p.fhx = alt ? 40 : 12; p.fhy = alt ? -26 : -14;
-    p.bhx = alt ? 12 : 40; p.bhy = alt ? -14 : -26;
-    p.ffx = 16; p.ffy = -18; p.bfx = -18; p.bfy = -12;
-  } else if (a.id === 'e_barrage' || a.id === 'e_shard' || a.id === 'e_breaker') {
-    // Explicit Stomp -> Rise -> Chamber -> Punch Contact timing!
-    if (s === 'prep') { p.hx = -2; p.hy = 10; p.lean = 0.08; p.ffx = 24; p.ffy = -18; p.bfx = -20; p.bfy = 0; }
-    else if (s === 'init') { p.hx = 2; p.hy = 20; p.lean = 0.18; p.ffx = 26; p.ffy = 0; p.bfx = -24; p.bfy = 0; p.fhx = 16; p.fhy = -16; } // stomp plants foot on floor!
-    else if (s === 'control') { p.hx = -6; p.hy = 14; p.lean = -0.14; p.fhx = -14; p.fhy = -4; p.bhx = 28; p.bhy = 10; p.ffx = 26; p.bfx = -26; } // chamber!
-    else if (s === 'release') {
-      const punch = a.id === 'e_shard' ? (Math.sin(a.t * 28) > 0) : true;
-      p.hx = 12; p.hy = 12; p.lean = 0.34; p.head = -0.2;
-      p.fhx = punch ? 52 : -12; p.fhy = punch ? 4 : -6;
-      p.bhx = punch ? -12 : 52; p.bhy = punch ? -6 : 4;
-      p.ffx = 32; p.bfx = -28;
-    } else Object.assign(p, neutralPose());
-  } else if (a.id === 'l_thunder') {
-    if (s === 'prep' || s === 'init') { p.hx = -6; p.hy = 16; p.lean = -0.16; p.fhx = 26; p.fhy = 16; p.bhx = -24; p.bhy = 16; p.ffx = 30; p.bfx = -30; }
-    else if (s === 'control' || s === 'release') { p.hx = 12; p.hy = 12; p.lean = 0.36; p.fhx = 52; p.fhy = 4; p.bhx = 40; p.bhy = -2; p.ffx = 34; p.bfx = -32; }
-    else Object.assign(p, neutralPose());
-  } else if (a.id === 'i_shatter') {
-    if (s === 'prep' || s === 'init') { p.hy = 12; p.fhx = 34; p.fhy = 18; p.bhx = -28; p.bhy = 18; p.ffx = 26; p.bfx = -24; }
-    else { p.hx = 6; p.hy = 14; p.lean = 0.24; p.fhx = 28; p.fhy = 0; p.bhx = 20; p.bhy = -4; }
-  } else if (a.id === 'w_geyser' || a.id === 'v_erupt' || a.id === 'e_launch') {
-    if (s === 'prep' || s === 'init') { p.hy = 18; p.lean = 0.26; p.fhx = 24; p.fhy = -28; p.bhx = 8; p.bhy = -28; }
-    else { p.hy = 2; p.lean = -0.08; p.fhx = 24; p.fhy = 34; p.bhx = 6; p.bhy = 30; }
-  } else if (a.id === 'a_tornado') {
-    if (s === 'prep') { p.hy = 16; p.lean = 0.2; p.fhx = -22; p.fhy = -8; p.bhx = 24; p.bhy = 8; p.ffx = 26; p.bfx = -26; }
-    else { p.hx = 10; p.hy = 8; p.lean = 0.26; p.fhx = 48; p.fhy = 10; p.bhx = -16; p.bhy = -6; }
-  } else {
-    if (s === 'prep') { p.hx = -5; p.hy = 8; p.lean = -0.12; p.fhx = -10; p.fhy = 2; p.bhx = -16; p.bhy = -8; }
-    else if (s === 'init' || s === 'control' || s === 'release') { p.hx = 10; p.hy = 8; p.lean = 0.28; p.fhx = 48; p.fhy = 4; p.bhx = 22; p.bhy = -4; p.ffx = 30; p.bfx = -26; }
-    else Object.assign(p, neutralPose());
+function easeOut(t) { t = clamp(t, 0, 1); return 1 - (1 - t) * (1 - t); }
+function easeInOut(t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
+function blendPose(p, a, b, t) {
+  t = clamp(t, 0, 1);
+  for (const k of ['hx','hy','lean','head','twist','fhx','fhy','bhx','bhy','ffx','ffy','bfx','bfy','sy','fToe','bToe']) {
+    p[k] = lerp(a[k], b[k], t);
   }
+}
+
+function poseRecover(f, p, d, a, holdScale) {
+  // Organic settle: hold partial follow-through early in recovery, then smoothly return to relaxed neutral
+  const u = clamp(a.t / Math.max(0.01, d.k), 0, 1);
+  const n = neutralPose();
+  if (u < 0.35) {
+    const settle = easeOut(u / 0.35) * 0.35 * (holdScale || 1);
+    for (const k of ['hx','hy','lean','head','twist','fhx','fhy','bhx','bhy','ffx','ffy','bfx','bfy','fToe','bToe']) {
+      p[k] = lerp(f.pose[k], n[k], settle);
+    }
+    p.sy = lerp(f.pose.sy, 1, 0.4);
+  } else {
+    blendPose(p, f.pose, n, easeInOut((u - 0.35) / 0.65));
+  }
+  f.rate = u < 0.35 ? 10 : 11;
+}
+
+function poseAction(f, a) {
+  const p = f.tgt, s = a.stage, d = stageDurs(a.id);
+  const dur = s === 'prep' ? d.p : s === 'init' ? d.i : s === 'control' ? d.c : s === 'release' ? d.r : d.k;
+  const u = clamp(a.t / Math.max(0.001, dur), 0, 1);
+  const el = a.el || f.element;
+  const st = EL[el]?.style || 'shaolin';
+
+  p.fKb = -1; p.bKb = -1; p.fEb = 1; p.bEb = 1; p.twist = 0; p.fToe = 0; p.bToe = 0; p.sy = 1;
+  f.handF = (st === 'shaolin' || st === 'hunggar') ? 'fist' : 'open';
+  f.handB = (st === 'shaolin' || st === 'hunggar') ? 'fist' : 'open';
+  f.rate = s === 'release' ? 28 : s === 'init' ? 24 : s === 'recovery' ? 10 : 18;
+
+  // --- SHARED 4-LIMB STRIKE SEQUENCE (styled distinctly per martial art!) ---
+  if (isStrikeId(a.id)) {
+    const limb = a.limb;
+    if (limb === 0 || limb === 1) {
+      const lead = limb === 1;
+      const isPalm = el === 'water' || el === 'air' || el === 'ice';
+      f.handF = isPalm ? 'open' : 'fist'; f.handB = isPalm ? 'open' : 'fist';
+
+      if (st === 'taichi') {
+        // Flowing Tai Chi circular palm strike: scoop low-back -> arc through center -> fluid palm push -> coil return
+        if (s === 'prep') {
+          const arc = easeOut(u);
+          p.hx = -5 * arc; p.hy = 9; p.lean = -0.06; p.head = 0.04; p.twist = (lead ? -0.65 : 0.65) * arc;
+          p.fhx = lead ? lerp(6, -16, arc) : lerp(10, 26, arc);
+          p.fhy = lead ? lerp(-24, -18, arc) : lerp(-14, -4, arc);
+          p.bhx = lead ? lerp(10, 26, arc) : lerp(-6, -16, arc);
+          p.bhy = lead ? lerp(-14, -4, arc) : lerp(-24, -18, arc);
+          p.ffx = 22; p.bfx = -22; p.ffy = 0; p.bfy = 0;
+        } else if (s === 'init' || s === 'control' || s === 'release') {
+          const ex = s === 'release' ? easeOut(clamp(u * 2.2, 0, 1)) : 0.65;
+          p.hx = 6 + 4 * ex; p.hy = 8; p.lean = 0.16 * ex; p.head = -0.08;
+          p.twist = (lead ? 0.72 : -0.72) * ex;
+          p.fhx = lead ? lerp(20, 48, ex) : lerp(16, -8, ex);
+          p.fhy = lead ? lerp(-12, 4, ex) : lerp(-6, -18, ex);
+          p.bhx = lead ? lerp(16, -8, ex) : lerp(20, 48, ex);
+          p.bhy = lead ? lerp(-6, -18, ex) : lerp(-12, 4, ex);
+          p.ffx = 28; p.bfx = -26; p.ffy = 0; p.bfy = 0; p.bToe = 0.35 * ex;
+        } else poseRecover(f, p, d, a, 1);
+      } else if (st === 'hunggar') {
+        // Deep rooted Hung Gar strike: low horse/bow stance, tight hip chamber -> heavy driving straight punch
+        if (s === 'prep') {
+          p.hx = -6; p.hy = 18; p.lean = -0.1; p.head = 0.06; p.twist = lead ? -0.75 : 0.75;
+          p.fhx = lead ? -14 : 28; p.fhy = lead ? -14 : 4;
+          p.bhx = lead ? 28 : -14; p.bhy = lead ? 4 : -14;
+          p.ffx = 30; p.bfx = -28; p.ffy = 0; p.bfy = 0;
+        } else if (s === 'init' || s === 'control' || s === 'release') {
+          const ex = s === 'release' ? easeOut(clamp(u * 2.5, 0, 1)) : 0.7;
+          p.hx = 10 * ex; p.hy = 16; p.lean = 0.24 * ex; p.head = -0.14;
+          p.twist = (lead ? 0.85 : -0.85) * ex;
+          p.fhx = lead ? lerp(14, 52, ex) : -14; p.fhy = lead ? lerp(-10, 4, ex) : -14;
+          p.bhx = lead ? -14 : lerp(14, 52, ex); p.bhy = lead ? -14 : lerp(-10, 4, ex);
+          p.ffx = 32; p.bfx = -28; p.ffy = 0; p.bfy = 0; p.bToe = 0.15;
+        } else poseRecover(f, p, d, a, 1);
+      } else if (st === 'bagua') {
+        // Nimble Ba Gua twisting palm: deep side-coil -> agile sweeping horizontal palm thrust
+        if (s === 'prep') {
+          p.hx = -6; p.hy = 8; p.lean = -0.08; p.twist = lead ? -0.9 : 0.9;
+          p.fhx = lead ? -18 : 26; p.fhy = lead ? 6 : -14;
+          p.bhx = lead ? 26 : -18; p.bhy = lead ? -14 : 6;
+          p.ffx = 24; p.bfx = -22; p.ffy = 0; p.bfy = 0;
+        } else if (s === 'init' || s === 'control' || s === 'release') {
+          const ex = s === 'release' ? easeOut(clamp(u * 2.6, 0, 1)) : 0.75;
+          p.hx = 11 * ex; p.hy = 6; p.lean = 0.28 * ex; p.head = -0.18;
+          p.twist = (lead ? 0.92 : -0.92) * ex;
+          p.fhx = lead ? lerp(18, 50, ex) : -20; p.fhy = lead ? 8 : -8;
+          p.bhx = lead ? -20 : lerp(18, 50, ex); p.bhy = lead ? -8 : 8;
+          p.ffx = 30; p.bfx = -26; p.ffy = 0; p.bfy = 0; p.bToe = 0.55 * ex;
+        } else poseRecover(f, p, d, a, 0.9);
+      } else {
+        // Northern Shaolin (Fire / Lightning): explosive hip coil -> whipping straight punch + rear heel lift!
+        if (s === 'prep') {
+          p.hx = -7; p.hy = 9; p.lean = -0.14; p.head = 0.08; p.twist = lead ? -0.82 : 0.82;
+          p.fhx = lead ? -18 : 24; p.fhy = lead ? -10 : 0;
+          p.bhx = lead ? 24 : -18; p.bhy = lead ? 0 : -10;
+          p.ffx = 24; p.bfx = -24; p.ffy = 0; p.bfy = 0; p.bToe = 0.2;
+        } else if (s === 'init' || s === 'control' || s === 'release') {
+          const snap = s === 'release' ? easeOut(clamp(u * 3.0, 0, 1)) : 0.72;
+          p.hx = 11 * snap; p.hy = 8; p.lean = 0.30 * snap; p.head = -0.18;
+          p.twist = (lead ? 0.95 : -0.95) * snap;
+          p.fhx = lead ? lerp(16, 52, snap) : -16; p.fhy = lead ? lerp(0, 6, snap) : -12;
+          p.bhx = lead ? -16 : lerp(16, 52, snap); p.bhy = lead ? -12 : lerp(0, 6, snap);
+          p.ffx = 32; p.bfx = -28; p.ffy = 0; p.bfy = 0; p.bToe = 0.6 * snap;
+          p.sy = 1.0 - 0.02 * (1 - snap);
+          if (el === 'lightning') { f.handF = lead ? 'open' : 'fist'; f.handB = lead ? 'fist' : 'open'; }
+        } else poseRecover(f, p, d, a, 0.85);
+      }
+    } else {
+      // Kicks (2=L-foot, 3=R-foot). Earth uses low sweep / grounded stomp!
+      const isRight = limb === 3;
+      const earthLow = a.id === 'e_strike';
+      const highKick = st === 'shaolin' || st === 'bagua';
+      if (s === 'prep') {
+        p.hx = -5; p.hy = earthLow ? 10 : 8; p.lean = -0.16; p.head = 0.1; p.twist = isRight ? -0.5 : 0.5;
+        p.fhx = -12; p.fhy = 8; p.bhx = 20; p.bhy = -6;
+        p.ffx = isRight ? 12 : 16; p.ffy = isRight ? -30 : 0;
+        p.bfx = isRight ? -12 : -6; p.bfy = isRight ? 0 : -26;
+        p.fToe = isRight ? 0.7 : 0; p.bToe = isRight ? 0 : 0.7;
+      } else if (s === 'init' || s === 'control' || s === 'release') {
+        const snap = s === 'release' ? easeOut(clamp(u * 2.8, 0, 1)) : 0.62;
+        if (earthLow && isRight) {
+          // Hung Gar grounded floor stomp!
+          p.hx = 2; p.hy = 20 * snap; p.lean = 0.18; p.head = -0.12; p.twist = 0.4;
+          p.fhx = -12; p.fhy = -6; p.bhx = 24; p.bhy = -14;
+          p.ffx = 26; p.ffy = lerp(-26, 0, snap); p.bfx = -24; p.bfy = 0; p.fToe = 0;
+        } else {
+          p.hx = 4; p.hy = earthLow ? 14 : 4; p.lean = earthLow ? -0.12 : (highKick ? -0.34 : -0.24) * snap;
+          p.head = -p.lean * 0.55; p.twist = (isRight ? 0.65 : -0.65) * snap;
+          p.fhx = -22; p.fhy = 12; p.bhx = 22; p.bhy = -10;
+          const kY = earthLow ? -18 : (highKick ? -56 : -38);
+          if (isRight) {
+            p.ffx = lerp(24, 52, snap); p.ffy = lerp(-26, kY, snap);
+            p.bfx = -10; p.bfy = 0; p.fKb = snap > 0.35 ? 1 : -1; p.fToe = 0.85 * snap;
+          } else {
+            p.bfx = lerp(20, 48, snap); p.bfy = lerp(-22, kY + 4, snap);
+            p.ffx = -10; p.ffy = 0; p.bKb = snap > 0.35 ? 1 : -1; p.bToe = 0.85 * snap;
+          }
+        }
+      } else poseRecover(f, p, d, a, 0.9);
+    }
+    return;
+  }
+
+  // --- FIRE BLAST: gather low at waist/chest -> explosive hip-drive double-palm thrust ---
+  if (a.id === 'fire_blast') {
+    const ch = clamp(a.charge / 1.2, 0, 1);
+    f.handF = 'open'; f.handB = 'open';
+    if (s === 'prep') {
+      p.hx = -7; p.hy = 10; p.lean = -0.12; p.head = 0.08; p.twist = -0.3;
+      p.fhx = 4; p.fhy = -18; p.bhx = -8; p.bhy = -24;
+      p.ffx = 24; p.bfx = -24; p.ffy = 0; p.bfy = 0;
+    } else if (s === 'init' || s === 'control') {
+      const wob = Math.sin(S.time * (14 + ch * 14)) * (1.8 + ch * 1.4);
+      p.hx = -9 - ch * 4; p.hy = 13 + ch * 5; p.lean = -0.05 + ch * 0.1; p.head = -0.05;
+      p.twist = -0.45 * ch;
+      p.fhx = 22 + wob; p.fhy = -12 + wob * 0.5; p.bhx = 14 - wob * 0.5; p.bhy = -22 - wob * 0.4;
+      p.ffx = 28; p.bfx = -28; p.ffy = 0; p.bfy = 0; p.fToe = 0.18 * ch;
+    } else if (s === 'release') {
+      const ex = easeOut(clamp(u * 2.4, 0, 1));
+      p.hx = 14 * ex; p.hy = 11; p.lean = 0.36 * ex; p.head = -0.22; p.twist = 0.35 * ex;
+      p.fhx = lerp(24, 52, ex); p.fhy = lerp(-8, 6, ex);
+      p.bhx = lerp(16, 44, ex); p.bhy = lerp(-18, -1, ex);
+      p.ffx = 34; p.bfx = -32; p.ffy = 0; p.bfy = 0; p.bToe = 0.72 * ex;
+    } else poseRecover(f, p, d, a, 1);
+    return;
+  }
+
+  // --- WATER SHOT: Tai Chi circular gathering from floor pool -> two-handed rolling push ---
+  if (a.id === 'w_shot') {
+    const ch = clamp(a.charge / 1.2, 0, 1);
+    f.handF = 'open'; f.handB = 'open';
+    if (s === 'prep') {
+      p.hx = -4; p.hy = 16; p.lean = 0.24; p.head = 0.14;
+      p.fhx = 24; p.fhy = -30; p.bhx = 10; p.bhy = -34;
+      p.ffx = 26; p.bfx = -24; p.ffy = 0; p.bfy = 0;
+    } else if (s === 'init' || s === 'control') {
+      // Smooth continuous circular Tai Chi arm guidance!
+      const ang = S.time * (4.6 + ch * 2.4);
+      const rad = 11 + ch * 6;
+      p.hx = -4 + Math.sin(ang) * 4; p.hy = 11 + Math.cos(ang) * 3;
+      p.lean = 0.04 + Math.sin(ang) * 0.08; p.head = -0.05; p.twist = Math.cos(ang) * 0.55;
+      p.fhx = 26 + Math.cos(ang) * rad; p.fhy = -8 + Math.sin(ang) * rad;
+      p.bhx = 18 - Math.cos(ang) * rad; p.bhy = -16 - Math.sin(ang) * rad;
+      p.ffx = 26; p.bfx = -34; p.ffy = 0; p.bfy = 0;
+    } else if (s === 'release') {
+      const ex = easeOut(clamp(u * 2.1, 0, 1));
+      p.hx = 11 * ex; p.hy = 10; p.lean = 0.26 * ex; p.head = -0.14; p.twist = 0.22;
+      p.fhx = 50; p.fhy = 8; p.bhx = 40; p.bhy = -2;
+      p.ffx = 32; p.bfx = -34; p.ffy = 0; p.bfy = 0; p.bToe = 0.5 * ex;
+    } else poseRecover(f, p, d, a, 1);
+    return;
+  }
+
+  // --- ICE SPEAR: pull water up -> steady aiming spear hand -> crisp lunging thrust ---
+  if (a.id === 'i_spear') {
+    const ch = clamp(a.charge / 1.1, 0, 1);
+    f.handF = 'open'; f.handB = 'fist';
+    if (s === 'prep') {
+      p.hx = -2; p.hy = 12; p.lean = 0.14; p.fhx = 18; p.fhy = -26; p.bhx = -12; p.bhy = -16;
+      p.ffx = 26; p.bfx = -32; p.ffy = 0; p.bfy = 0;
+    } else if (s === 'init' || s === 'control') {
+      p.hx = 2; p.hy = 10; p.lean = -0.02; p.head = 0.04; p.twist = -0.55;
+      p.fhx = 36 + ch * 4; p.fhy = -2; p.bhx = -18; p.bhy = -12;
+      p.ffx = 28; p.bfx = -34; p.ffy = 0; p.bfy = 0;
+    } else if (s === 'release') {
+      const ex = easeOut(clamp(u * 2.5, 0, 1));
+      p.hx = 14 * ex; p.hy = 11; p.lean = 0.30 * ex; p.head = -0.18; p.twist = 0.85 * ex;
+      p.fhx = 52; p.fhy = 4; p.bhx = -22; p.bhy = -12;
+      p.ffx = 34; p.bfx = -34; p.ffy = 0; p.bfy = 0; p.bToe = 0.72 * ex;
+    } else poseRecover(f, p, d, a, 1);
+    return;
+  }
+
+  // --- LIGHTNING BOLT: twin-arm wide circling charge -> whip-snap single-hand discharge ---
+  if (a.id === 'l_bolt') {
+    const ch = clamp(a.charge / 1.2, 0, 1);
+    f.handF = 'open'; f.handB = 'open';
+    if (s === 'prep' || s === 'init' || s === 'control') {
+      const ang = S.time * 9.5;
+      p.hx = 0; p.hy = 10 + ch * 3; p.lean = -0.08; p.head = 0.06; p.twist = Math.sin(ang) * 0.45;
+      p.fhx = 28 + Math.cos(ang) * 10; p.fhy = 10 + Math.sin(ang) * 10;
+      p.bhx = -20 - Math.cos(ang) * 6; p.bhy = -12 - Math.sin(ang) * 8;
+      p.ffx = 28; p.bfx = -34; p.ffy = 0; p.bfy = 0;
+    } else if (s === 'release') {
+      const ex = easeOut(clamp(u * 3.0, 0, 1));
+      p.hx = 13 * ex; p.hy = 10; p.lean = 0.34 * ex; p.head = -0.2; p.twist = 0.92 * ex;
+      p.fhx = 52; p.fhy = 4; p.bhx = -22; p.bhy = -10;
+      p.ffx = 34; p.bfx = -34; p.ffy = 0; p.bfy = 0; p.bToe = 0.75 * ex;
+    } else poseRecover(f, p, d, a, 0.9);
+    return;
+  }
+
+  // --- LAVA BOULDER: deep heavy Hung Gar extraction squat -> brutal forward heave ---
+  if (a.id === 'v_boulder') {
+    const ch = clamp(a.charge / 1.1, 0, 1);
+    f.handF = 'fist'; f.handB = 'fist';
+    if (s === 'prep' || s === 'init' || s === 'control') {
+      p.hx = 2; p.hy = 18 + ch * 3; p.lean = 0.24; p.head = -0.14; p.twist = -0.35;
+      p.fhx = 22; p.fhy = -18 + ch * 12; p.bhx = 12; p.bhy = -26 + ch * 10;
+      p.ffx = 32; p.bfx = -36; p.ffy = 0; p.bfy = 0;
+    } else if (s === 'release') {
+      const ex = easeOut(clamp(u * 2.2, 0, 1));
+      p.hx = 14 * ex; p.hy = 13; p.lean = 0.36 * ex; p.head = -0.22; p.twist = 0.75 * ex;
+      p.fhx = 52; p.fhy = 10; p.bhx = -14; p.bhy = -10;
+      p.ffx = 34; p.bfx = -34; p.ffy = 0; p.bfy = 0;
+    } else poseRecover(f, p, d, a, 1);
+    return;
+  }
+
+  // --- AIR BLAST: Ba Gua inward circular cupping -> agile leaning palm thrust ---
+  if (a.id === 'a_blast') {
+    const ch = clamp(a.charge / 1.1, 0, 1);
+    f.handF = 'open'; f.handB = 'open';
+    if (s === 'prep' || s === 'init' || s === 'control') {
+      const sw = Math.sin(S.time * 7.5);
+      p.hx = 2; p.hy = 8 + ch * 3; p.lean = 0.02; p.twist = sw * 0.6;
+      p.fhx = 24 + sw * 8; p.fhy = -2 + Math.cos(S.time * 7.5) * 9;
+      p.bhx = 14 - sw * 8; p.bhy = -18 - Math.cos(S.time * 7.5) * 9;
+      p.ffx = 26; p.bfx = -32; p.ffy = 0; p.bfy = 0; p.fToe = 0.25;
+    } else if (s === 'release') {
+      const ex = easeOut(clamp(u * 2.5, 0, 1));
+      p.hx = 12 * ex; p.hy = 8; p.lean = 0.34 * ex; p.head = -0.2; p.twist = 0.4 * ex;
+      p.fhx = 50; p.fhy = 6; p.bhx = 36; p.bhy = -2;
+      p.ffx = 32; p.bfx = -32; p.ffy = 0; p.bfy = 0; p.bToe = 0.72 * ex;
+    } else poseRecover(f, p, d, a, 0.9);
+    return;
+  }
+
+  // --- SUSTAINED HOLDS (distinct silhouettes per art!) ---
+  if (a.id === 'fire_stream' || a.id === 'l_stream' || a.id === 'v_flow' || a.id === 'w_wave' || a.id === 'a_vortex') {
+    const v = Math.sin(S.time * (a.id === 'l_stream' ? 38 : a.id === 'w_wave' ? 9 : 24));
+    const low = a.id === 'v_flow' || a.id === 'w_wave';
+    f.handF = 'open'; f.handB = 'open';
+    if (s === 'prep' || s === 'init') {
+      p.hx = 0; p.hy = low ? 15 : 11; p.lean = 0.0; p.twist = -0.45;
+      p.fhx = 12; p.fhy = -10; p.bhx = 2; p.bhy = -20;
+      p.ffx = 28; p.bfx = -32; p.ffy = 0; p.bfy = 0;
+    } else if (s === 'control') {
+      if (a.id === 'w_wave') {
+        p.hx = 8 + v * 3; p.hy = 13; p.lean = 0.24; p.head = -0.14; p.twist = v * 0.38;
+        p.fhx = 46; p.fhy = -10 + v * 7; p.bhx = 34; p.bhy = -20 - v * 6;
+      } else if (a.id === 'v_flow') {
+        p.hx = 8; p.hy = 18; p.lean = 0.34; p.head = -0.2; p.twist = v * 0.16;
+        p.fhx = 46; p.fhy = -18 + v * 2; p.bhx = 32; p.bhy = -24 - v * 2;
+      } else if (a.id === 'a_vortex') {
+        p.hx = 8; p.hy = 8; p.lean = 0.24; p.head = -0.14; p.twist = 0.65;
+        p.fhx = 48; p.fhy = 4 + v * 9; p.bhx = 22; p.bhy = -8 - v * 9;
+      } else {
+        p.hx = 8; p.hy = 10; p.lean = 0.28; p.head = -0.18; p.twist = 0.25 + v * 0.18;
+        p.fhx = 50; p.fhy = 5 + v * 2.5; p.bhx = 38; p.bhy = -3 - v * 2.5;
+      }
+      p.ffx = 34; p.bfx = -36; p.ffy = 0; p.bfy = 0; p.bToe = low ? 0.15 : 0.45;
+    } else poseRecover(f, p, d, a, 1);
+    return;
+  }
+
+  // --- FLAME SWEEP: full 8-beat rising sweeping crescent kick (clean wide counterbalance arms, zero head overlap!) ---
+  if (a.id === 'flame_sweep') {
+    f.handF = 'open'; f.handB = 'open';
+    if (s === 'prep') {
+      const k = easeOut(u);
+      p.hx = -6 * k; p.hy = 10 * k; p.lean = -0.14 * k; p.head = 0.08; p.twist = -0.45 * k;
+      p.ffx = lerp(10, 12, k); p.ffy = lerp(0, -32, k); p.bfx = -14; p.bfy = 0; p.fToe = 0.7 * k;
+      p.fhx = -22; p.fhy = -12; p.bhx = 20; p.bhy = -10;
+    } else if (s === 'init') {
+      const k = easeOut(u);
+      p.hx = lerp(-4, 4, k); p.hy = lerp(10, 6, k); p.lean = lerp(-0.14, -0.28, k); p.head = 0.14; p.twist = 0.45 * k;
+      p.ffx = lerp(14, 38, k); p.ffy = lerp(-32, -48, k); p.bfx = -12; p.bfy = 0; p.fKb = -1; p.fToe = 0.9;
+      p.fhx = -30; p.fhy = -12; p.bhx = 24; p.bhy = -14;
+    } else if (s === 'control' || s === 'release') {
+      const k = s === 'control' ? easeOut(u) : 1;
+      p.hx = 5; p.hy = 2; p.lean = lerp(-0.30, -0.38, k); p.head = 0.2; p.twist = 0.65;
+      p.fhx = -34; p.fhy = -14; p.bhx = 24; p.bhy = -18;
+      p.ffx = lerp(40, 52, k); p.ffy = lerp(-54, -76, k); p.bfx = -10; p.bfy = 0; p.fKb = 1; p.fToe = 0.95;
+    } else poseRecover(f, p, d, a, 1);
+    return;
+  }
+
+  // --- SKYFALL BARRAGE: crisp aerial down-forward dive-aim alternating twin palms ---
+  if (a.id === 'skyfall') {
+    const alt = a.burstsFired % 2 === 0;
+    f.handF = 'open'; f.handB = 'open';
+    p.hx = 4; p.hy = 2; p.lean = 0.36; p.head = 0.14; p.twist = alt ? 0.5 : -0.5;
+    p.fhx = alt ? 42 : 12; p.fhy = alt ? -28 : -14;
+    p.bhx = alt ? 12 : 42; p.bhy = alt ? -14 : -28;
+    p.ffx = 18; p.ffy = -20; p.bfx = -18; p.bfy = -12; p.fToe = 0.65; p.bToe = 0.55;
+    if (s === 'recovery') poseRecover(f, p, d, a, 0.8);
+    return;
+  }
+
+  // --- EARTH: Stomp -> Platform/Rock Rise -> Chamber -> Synced Punch Contact! ---
+  if (a.id === 'e_barrage') {
+    f.handF = 'open'; f.handB = 'open';
+    if (s === 'prep') { p.hx = 2; p.hy = 8; p.lean = 0.08; p.ffx = 24; p.ffy = -28; p.bfx = -22; p.bfy = 0; p.fToe = 0.3; }
+    else if (s === 'init') { p.hx = 4; p.hy = 18; p.lean = 0.2; p.ffx = 28; p.ffy = 0; p.bfx = -30; p.bfy = 0; p.fhx = 18; p.fhy = -18; p.bhx = -12; p.bhy = -18; }
+    else if (s === 'control') {
+      const lev = Math.sin(S.time * 10) * 3;
+      p.hx = 4; p.hy = 10; p.lean = 0.0; p.twist = -0.2;
+      p.fhx = 34; p.fhy = 8 + lev; p.bhx = -28; p.bhy = -8 - lev;
+      p.ffx = 30; p.bfx = -34; p.ffy = 0; p.bfy = 0;
+    } else if (s === 'release') {
+      const alt = (a.launchArm || 0) % 2 === 0;
+      const pk = clamp((a.launchT || 0) / 0.14, 0, 1);
+      f.handF = 'fist'; f.handB = 'fist';
+      p.hx = 10 * pk + 3; p.hy = 11; p.lean = 0.28 * pk; p.head = -0.18; p.twist = (alt ? 0.8 : -0.8) * pk;
+      p.fhx = alt ? lerp(20, 50, pk) : -16; p.fhy = alt ? 6 : -12;
+      p.bhx = alt ? -16 : lerp(20, 50, pk); p.bhy = alt ? -12 : 6;
+      p.ffx = 32; p.bfx = -34; p.ffy = 0; p.bfy = 0;
+    } else poseRecover(f, p, d, a, 1);
+    return;
+  }
+  if (a.id === 'e_shard') {
+    if (s === 'prep') { p.hx = 2; p.hy = 8; p.lean = 0.08; p.ffx = 24; p.ffy = -26; p.bfx = -22; p.bfy = 0; }
+    else if (s === 'init') { p.hx = 4; p.hy = 18; p.lean = 0.18; p.ffx = 28; p.ffy = 0; p.bfx = -30; p.bfy = 0; p.fhx = 18; p.fhy = -18; p.bhx = -10; p.bhy = -14; }
+    else if (s === 'control') { p.hx = 2; p.hy = 12; p.lean = -0.06; p.twist = -0.78; p.fhx = -16; p.fhy = -10; p.bhx = 26; p.bhy = -8; p.ffx = 30; p.bfx = -34; }
+    else if (s === 'release') {
+      // Every punch strikes straight into the raised source rock face!
+      const alt = (a.punchArm || 0) % 2 === 0;
+      const pk = clamp((a.punchT || 0) / 0.13, 0, 1);
+      p.hx = 10 * pk + 4; p.hy = 12; p.lean = 0.28 * pk; p.head = -0.18; p.twist = (alt ? 0.85 : -0.85) * pk;
+      p.fhx = alt ? lerp(12, 48, pk) : -14; p.fhy = alt ? -14 : -14;
+      p.bhx = alt ? -14 : lerp(12, 48, pk); p.bhy = alt ? -14 : -14;
+      p.ffx = 32; p.bfx = -36; p.ffy = 0; p.bfy = 0;
+    } else poseRecover(f, p, d, a, 1);
+    return;
+  }
+  if (a.id === 'e_breaker') {
+    if (s === 'prep') { p.hx = 2; p.hy = 8; p.lean = 0.08; p.ffx = 24; p.ffy = -26; p.bfx = -22; p.bfy = 0; }
+    else if (s === 'init') { p.hx = 4; p.hy = 18; p.lean = 0.18; p.ffx = 28; p.ffy = 0; p.bfx = -30; p.bfy = 0; p.fhx = 18; p.fhy = -16; }
+    else if (s === 'control') { p.hx = 0; p.hy = 12; p.lean = -0.12; p.twist = -0.9; p.fhx = -20; p.fhy = -12; p.bhx = 26; p.bhy = -6; p.ffx = 30; p.bfx = -36; }
+    else if (s === 'release') {
+      const ex = easeOut(clamp(u * 2.8, 0, 1));
+      p.hx = 14 * ex; p.hy = 12; p.lean = 0.34 * ex; p.head = -0.22; p.twist = 0.95 * ex;
+      p.fhx = 50; p.fhy = -12; p.bhx = -18; p.bhy = -12;
+      p.ffx = 34; p.bfx = -36; p.ffy = 0; p.bfy = 0; p.bToe = 0.35;
+    } else poseRecover(f, p, d, a, 1);
+    return;
+  }
+
+  // --- THUNDER BREAK: dodgeable wide gather -> heavy two-palm forward discharge ---
+  if (a.id === 'l_thunder') {
+    f.handF = 'open'; f.handB = 'open';
+    if (s === 'prep' || s === 'init') {
+      const k = s === 'init' ? 1 : easeOut(u);
+      p.hx = 0; p.hy = 12 * k; p.lean = -0.12 * k; p.head = 0.08; p.twist = -0.35;
+      p.fhx = 26; p.fhy = 18 * k; p.bhx = -24; p.bhy = -10 * k;
+      p.ffx = 30; p.bfx = -34; p.ffy = 0; p.bfy = 0;
+    } else if (s === 'control' || s === 'release') {
+      p.hx = 13; p.hy = 11; p.lean = 0.38; p.head = -0.22; p.twist = 0.4;
+      p.fhx = 52; p.fhy = 4; p.bhx = 40; p.bhy = -2;
+      p.ffx = 34; p.bfx = -34; p.ffy = 0; p.bfy = 0; p.bToe = 0.7;
+    } else poseRecover(f, p, d, a, 1);
+    return;
+  }
+
+  // --- ICE SHATTER: wide arms out raising twin ice walls -> slamming inward clap ---
+  if (a.id === 'i_shatter') {
+    f.handF = 'open'; f.handB = 'open';
+    if (s === 'prep' || s === 'init') {
+      p.hx = 4; p.hy = 10; p.lean = 0.02; p.fhx = 36; p.fhy = -4; p.bhx = -32; p.bhy = -4; p.ffx = 30; p.bfx = -34;
+    } else if (s === 'control' || s === 'release') {
+      const k = s === 'control' ? easeOut(u) : 1;
+      p.hx = 10 * k + 2; p.hy = 12; p.lean = 0.26 * k; p.head = -0.14;
+      p.fhx = lerp(36, 28, k); p.fhy = lerp(-4, 0, k);
+      p.bhx = lerp(-32, 22, k); p.bhy = lerp(-4, -4, k);
+      p.ffx = 30; p.bfx = -34;
+    } else poseRecover(f, p, d, a, 1);
+    return;
+  }
+
+  // --- ICE RIDGE: crisp downward blade slice ---
+  if (a.id === 'i_ridge') {
+    f.handF = 'open'; f.handB = 'open';
+    if (s === 'prep' || s === 'init') {
+      p.hx = 0; p.hy = 10; p.lean = -0.08; p.fhx = 20; p.fhy = 28; p.bhx = -16; p.bhy = -10; p.ffx = 28; p.bfx = -32;
+    } else if (s === 'control' || s === 'release') {
+      p.hx = 12; p.hy = 14; p.lean = 0.34; p.head = 0.08; p.twist = 0.65;
+      p.fhx = 46; p.fhy = -26; p.bhx = -16; p.bhy = -10; p.ffx = 32; p.bfx = -34;
+    } else poseRecover(f, p, d, a, 1);
+    return;
+  }
+
+  // --- GEYSER / ERUPTION / EARTH LAUNCH: deep floor gather -> explosive upward wrench ---
+  if (a.id === 'w_geyser' || a.id === 'v_erupt' || a.id === 'e_launch') {
+    const heavy = a.id !== 'w_geyser';
+    f.handF = heavy ? 'fist' : 'open'; f.handB = heavy ? 'fist' : 'open';
+    if (s === 'prep' || s === 'init') {
+      p.hx = 2; p.hy = heavy ? 18 : 14; p.lean = 0.28; p.head = -0.1; p.fhx = 26; p.fhy = -28; p.bhx = 10; p.bhy = -28;
+      p.ffx = 28; p.bfx = -32; p.ffy = 0; p.bfy = 0;
+    } else if (s === 'control' || s === 'release') {
+      const k = s === 'control' ? easeOut(u) : 1;
+      p.hx = 6; p.hy = lerp(14, 2, k); p.lean = lerp(0.24, -0.10, k); p.head = -0.12;
+      p.fhx = 24; p.fhy = lerp(-18, 36, k); p.bhx = 8; p.bhy = lerp(-20, 32, k);
+      p.ffx = 24; p.bfx = -26; p.fToe = 0.2;
+    } else poseRecover(f, p, d, a, 1);
+    return;
+  }
+
+  // --- AIR TORNADO: coiled Ba Gua sweep -> dramatic leaning torso pivot release ---
+  if (a.id === 'a_tornado') {
+    f.handF = 'open'; f.handB = 'open';
+    if (s === 'prep' || s === 'init') {
+      p.hx = 2; p.hy = 12; p.lean = 0.18; p.twist = -0.9;
+      p.fhx = -24; p.fhy = -10; p.bhx = 26; p.bhy = 6;
+      p.ffx = 28; p.bfx = -34; p.ffy = 0; p.bfy = 0;
+    } else if (s === 'control' || s === 'release') {
+      const k = s === 'control' ? easeOut(u) : 1;
+      p.hx = 11 * k; p.hy = 8; p.lean = 0.28; p.twist = lerp(-0.6, 0.9, k);
+      p.fhx = lerp(14, 50, k); p.fhy = 12; p.bhx = -22; p.bhy = -10;
+      p.ffx = 32; p.bfx = -34; p.bToe = 0.6;
+    } else poseRecover(f, p, d, a, 0.9);
+    return;
+  }
+
+  if (s === 'prep') { p.hx = -5; p.hy = 8; p.lean = -0.12; p.fhx = -10; p.fhy = 2; p.bhx = -16; p.bhy = -8; }
+  else if (s === 'init' || s === 'control' || s === 'release') { p.hx = 10; p.hy = 8; p.lean = 0.28; p.fhx = 48; p.fhy = 4; p.bhx = 22; p.bhy = -4; p.ffx = 30; p.bfx = -26; }
+  else poseRecover(f, p, d, a, 1);
 }
 
 /* ============================================================================
@@ -1930,22 +2406,22 @@ function updateAct(f, dt) {
     if (a.id === 'e_barrage') {
       // Stomp hits floor BEFORE extracting platform & boulders!
       S.vfx.crack(f.x, 96, '#292524', 2.0); S.shake = Math.max(S.shake, 6); Audio.cast('earth');
-      const plat = { x: f.x, y: GROUND_Y, tgtY: GROUND_Y - 36, w: 96, h: 36, life: 0, max: 2.2 };
+      const plat = { x: f.x, y: GROUND_Y, tgtY: GROUND_Y - 36, w: 96, h: 4, life: 0, max: 2.2 };
       S.platforms.push(plat); a.plat = plat;
-      a.boulders = [-48, 34, 72].map((ox, idx) => ({
-        x: f.x + dir * ox, y: GROUND_Y + 6, tgtY: GROUND_Y - (86 + idx * 26), r: 16 + idx * 3,
-        poly: makeStonePoly(16 + idx * 3, a.seed + idx * 17, true), fired: false,
+      a.boulders = [-58, 48, 86].map((ox, idx) => ({
+        x: f.x + dir * ox, y: GROUND_Y + 6, tgtY: GROUND_Y - (96 + idx * 24), r: 15 + idx * 3,
+        poly: makeStonePoly(15 + idx * 3, a.seed + idx * 17, true), fired: false,
       }));
       for (const b of a.boulders) S.stones.push(b);
     } else if (a.id === 'e_shard') {
-      // Stomp lifts ONE real source rock in front of the fighter!
-      S.vfx.crack(f.x + dir * 64, 62, '#292524', 1.6); Audio.cast('earth');
-      const sr = { x: f.x + dir * 64, y: GROUND_Y + 12, tgtY: GROUND_Y - 46, r: 30, chipsLeft: 3, poly: makeStonePoly(30, a.seed, true), dead: false };
+      // Stomp lifts ONE real source rock directly in front of the fighter's fists!
+      S.vfx.crack(f.x + dir * 58, 62, '#292524', 1.6); Audio.cast('earth');
+      const sr = { x: f.x + dir * 58, y: GROUND_Y + 12, tgtY: GROUND_Y - 66, r: 30, chipsLeft: 3, poly: makeStonePoly(30, a.seed, true), dead: false };
       a.srcRock = sr; S.sources.push(sr); a.shardsLeft = 3;
     } else if (a.id === 'e_breaker') {
-      // Stomp raises jagged formation in front of fighter BEFORE punch contact!
-      S.vfx.crack(f.x + dir * 70, 74, '#292524', 1.6); Audio.cast('earth');
-      const fm = { x: f.x + dir * 70, y: GROUND_Y + 10, tgtY: GROUND_Y - 52, r: 36, poly: makeStonePoly(36, a.seed, true), dead: false };
+      // Stomp raises jagged formation in front of fighter at punch height BEFORE fist contact!
+      S.vfx.crack(f.x + dir * 64, 74, '#292524', 1.6); Audio.cast('earth');
+      const fm = { x: f.x + dir * 64, y: GROUND_Y + 10, tgtY: GROUND_Y - 68, r: 36, poly: makeStonePoly(36, a.seed, true), dead: false };
       a.formation = fm; S.sources.push(fm);
     }
   } else if (a.stage === 'init' && a.t >= d.i) {
@@ -2057,22 +2533,26 @@ function updateAct(f, dt) {
     }
   } else if (a.stage === 'release') {
     if (a.id === 'e_barrage' && a.boulders) {
-      // Staggered launches from suspended positions!
+      // Staggered launches from suspended positions — arm snap synced to actual release!
+      a.launchT = Math.max(0, (a.launchT || 0) - dt);
       a.tick -= dt;
       if (a.tick <= 0) {
         const next = a.boulders.find(b => !b.fired);
         if (next) {
           next.fired = true; a.tick = 0.14;
+          a.launchArm = ((a.launchArm || 0) + 1) % 2; a.launchT = 0.14;
           const idx = S.stones.indexOf(next); if (idx >= 0) S.stones.splice(idx, 1);
           S.projs.push({ kind: 'stone', castId: nextCastId('eb'), roundId: a.roundId, owner: f.id, team: f.team, el: 'earth', x: next.x, y: next.y, px: next.x, py: next.y, vx: dir * rand(540, 680), vy: rand(-110, -25), grav: 320, r: next.r, poly: next.poly, rot: 0, vr: dir * rand(5, 9), dmg: 12, kbX: 190, kbY: -90, life: 0, max: 1.5, hits: new Set() });
           Audio.cast('earth');
         }
       }
     } else if (a.id === 'e_shard' && a.srcRock && a.shardsLeft > 0) {
-      // Each actual punch breaks & launches a chunk FROM the source rock, shrinking it visibly!
+      // Each actual punch breaks & launches a chunk FROM the source rock — fist synced to chip frame!
+      a.punchT = Math.max(0, (a.punchT || 0) - dt);
       a.tick -= dt;
       if (a.tick <= 0) {
         a.tick = 0.17; a.shardsLeft--;
+        a.punchArm = (3 - a.shardsLeft) % 2; a.punchT = 0.13;
         a.srcRock.chipsLeft = a.shardsLeft;
         const sr = a.srcRock;
         const sub = makeSubPiecePoly(sr.poly.pts, a.shardsLeft * 2, 2, 0.9);
@@ -2102,6 +2582,11 @@ function fireAct(f, a) {
   if (isStrikeId(id)) {
     const isKick = a.limb >= 2;
     f.smear(EL[a.el].soft, isKick, a.limb);
+    // Grounded forward martial weight-transfer lunge off the rear foot (skips Earth stomp)
+    if (f.onGround && !(a.id === 'e_strike' && a.limb === 3)) {
+      const lunge = a.el === 'earth' ? 52 : a.el === 'lava' ? 48 : a.el === 'water' ? 68 : 88;
+      f.vx += dir * (isKick ? lunge * 1.15 : lunge);
+    }
     if (!f.onGround && f.element === 'fire') { f.skyfallWin = SKYFALL_WINDOW; } // Opens Skyfall follow-up window!
     // Emit from ACTUAL active limb position!
     const rng = isKick ? 132 : 118;
@@ -2447,6 +2932,8 @@ function stepFighter(f, dt, mDir, jp) {
   }
   updateAct(f, dt);
 
+  const wasGround = f.onGround;
+  const landVy = f.vy;
   const prevY = f.y;
   f.vy += GRAVITY * dt; f.x += f.vx * dt; f.y += f.vy * dt;
   f.onGround = false;
@@ -2458,6 +2945,11 @@ function stepFighter(f, dt, mDir, jp) {
     }
   }
   if (f.y >= GROUND_Y) { f.y = GROUND_Y; f.vy = 0; f.onGround = true; f.skyfallUsed = false; }
+  if (!wasGround && f.onGround && landVy > 180) {
+    f.landT = 0.15;
+    S.vfx.puff(f.x - 10, f.y - 2, -45, -18, 4, 14, 0.28, 'dust');
+    S.vfx.puff(f.x + 10, f.y - 2, 45, -18, 4, 14, 0.28, 'dust');
+  }
   f.x = clamp(f.x, EDGE, WORLD_W - EDGE);
   f.updatePose(dt, mDir);
 }
