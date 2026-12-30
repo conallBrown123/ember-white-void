@@ -4,6 +4,25 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="EMBER" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="theme-color" content="#fbfbfa" />
+<meta name="description" content="A minimalist 2D elemental-bending fighter with real-time Navier-Stokes Fire & Air, SPH Water/Ice/Lava, Earth fracture, 1v1 Missions, and live PvP duels." />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="EMBER — White Void" />
+<meta property="og:description" content="Real-time elemental physics fighting game. Master Fire, Lightning, Water, Ice, Earth, Lava & Air in 1v1 Missions or live PvP duels — free in your browser." />
+<meta property="og:url" content="https://conallbrown123.github.io/ember-white-void/" />
+<meta property="og:image" content="https://conallbrown123.github.io/ember-white-void/og-preview.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="EMBER — White Void" />
+<meta name="twitter:description" content="Real-time elemental physics fighting game — free in your browser." />
+<meta name="twitter:image" content="https://conallbrown123.github.io/ember-white-void/og-preview.png" />
+<link rel="manifest" href="./manifest.json" />
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
 <title>EMBER — White Void</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ffffff'/%3E%3Ccircle cx='16' cy='10' r='4' fill='%23111114'/%3E%3Cpath d='M16 14v10M12 28l4-4 4 4M11 19l5-3 5 3' stroke='%23111114' stroke-width='2.4' stroke-linecap='round' fill='none'/%3E%3C/svg%3E" />
 <style>
@@ -212,6 +231,45 @@
   .note.err { background: rgba(220,38,38,0.08); color: #b91c1c; }
   .note.ok { background: rgba(22,163,74,0.09); color: #15803d; }
 
+  .title-overlay {
+    position: fixed; inset: 0; z-index: 45; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 14px;
+    padding: var(--st) var(--sr) var(--sb) var(--sl);
+    background: radial-gradient(circle at 50% 45%, rgba(251,251,250,0.42), rgba(251,251,250,0.88) 72%);
+    backdrop-filter: blur(2.5px); transition: opacity 220ms ease;
+  }
+  .title-overlay.fade-out { opacity: 0; pointer-events: none; }
+  .title-logo {
+    font: 900 clamp(44px, 9.5vw, 82px)/0.95 var(--font);
+    letter-spacing: 0.24em; padding-left: 0.24em; color: var(--ink);
+  }
+  .title-sub {
+    font: 800 clamp(11px, 2vw, 13px)/1 var(--font);
+    letter-spacing: 0.42em; padding-left: 0.42em; color: var(--accent); text-transform: uppercase;
+  }
+  .title-tag {
+    font: 600 12px/1.4 var(--font); color: var(--ink-2); text-align: center;
+    max-width: 360px; margin-top: 2px;
+  }
+  .title-play {
+    appearance: none; border: none; border-radius: 999px; cursor: pointer;
+    background: var(--ink); color: #fff; font: 800 13px/1 var(--font);
+    letter-spacing: 0.22em; padding: 14px 40px 14px 42px; text-transform: uppercase;
+    box-shadow: 0 12px 28px rgba(15,15,18,0.18); margin-top: 6px;
+    transition: transform 90ms ease, background 120ms ease;
+  }
+  .title-play:hover { background: var(--accent); transform: translateY(-1px); }
+  .title-play:active { transform: scale(0.96); }
+  .title-modes { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .title-modes .b-sec {
+    background: rgba(255,255,255,0.9); border-radius: 999px; padding: 8px 15px;
+    backdrop-filter: blur(8px);
+  }
+  .title-best {
+    font: 700 10px/1 var(--font); letter-spacing: 0.16em; text-transform: uppercase;
+    color: var(--ink-2); margin-top: 2px;
+  }
+
   @media (max-width: 720px) {
     .pad-right { grid-template-columns: repeat(2, auto); }
     .pad-right.five { grid-template-columns: repeat(3, auto); }
@@ -298,6 +356,7 @@
     <div class="row">
       <button class="b-pri" id="btnRespawn" style="flex:1">Respawn</button>
       <button class="b-sec hidden" id="btnM1">Mission 1</button>
+      <button class="b-sec" id="btnShareScore">Share</button>
       <button class="b-sec" id="btnTrain">Training</button>
     </div>
   </div>
@@ -335,6 +394,19 @@
       </div>
     </div>
   </div>
+</div>
+
+<div class="title-overlay" id="titleOverlay">
+  <div class="title-logo">EMBER</div>
+  <div class="title-sub">White Void</div>
+  <div class="title-tag">Real-time elemental physics · Fire, Lightning, Water, Ice, Earth, Lava &amp; Air</div>
+  <button class="title-play" id="btnTitlePlay">Play</button>
+  <div class="title-modes">
+    <button class="b-sec" id="btnTitleMissions">Missions</button>
+    <button class="b-sec" id="btnTitleDuel">Duel a Friend</button>
+    <button class="b-sec" id="btnTitleBattle">Battle</button>
+  </div>
+  <div class="title-best hidden" id="titleBest"></div>
 </div>
 
 <script>
@@ -3934,12 +4006,18 @@ const DEFAULT_DUEL_WS = 'wss://ember-white-void.onrender.com/ws';
 const Net = {
   ws: null, url: '', status: 'offline', phase: 'lobby', room: '',
   cred: safeGet('ember_rc_cred') || '', mySlot: -1, ready: false,
-  expiresAt: 0, roundTimer: 120, countdown: 0, tx: 0, retryT: 0, retryN: 0,
+  expiresAt: 0, roundTimer: 120, countdown: 0, tx: 0, retryT: 0, retryN: 0, pendingInvite: '',
   init() {
     try {
       const sp = new URLSearchParams(location.search);
-      const rc = sp.get('room');
-      if (rc) { document.getElementById('codeInp').value = rc.toUpperCase().slice(0, 6); }
+      const rc = sp.get('room') || sp.get('join');
+      if (rc) {
+        const clean = rc.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+        if (clean) {
+          document.getElementById('codeInp').value = clean;
+          this.pendingInvite = clean;
+        }
+      }
       const srv = sp.get('server');
       if (srv) { this.url = srv.trim(); safeSet('ember_srv', this.url); }
       else if ((location.protocol === 'http:' || location.protocol === 'https:') && location.hostname && !location.hostname.endsWith('.github.io')) {
@@ -3968,7 +4046,11 @@ const Net = {
       const ws = new WebSocket(u); this.ws = ws;
       ws.onopen = () => {
         this.retryN = 0; this.status = 'connected';
-        if ((autoResume || this.room) && this.cred) {
+        if (this.pendingInvite && this.pendingInvite !== this.room) {
+          const code = this.pendingInvite; this.pendingInvite = '';
+          this.send({ type: 'join_room', code, cred: this.cred, element: S.player.element });
+          this.note('Joining invite room ' + code + '…', '');
+        } else if ((autoResume || this.room) && this.cred) {
           this.send({ type: 'resume_room', code: this.room, cred: this.cred, element: S.player.element });
           this.note('Resuming room ' + this.room + '…', '');
         } else {
@@ -4695,6 +4777,45 @@ document.getElementById('btnReset').onclick = () => setMode(S.mode, true);
 document.getElementById('btnRespawn').onclick = () => { if (S.mode === 'missions') spawnMission(S.mission, false); else setMode('battlefield'); };
 document.getElementById('btnM1').onclick = () => { S.mission = 1; spawnMission(1, false); };
 document.getElementById('btnTrain').onclick = () => setMode('training');
+function gamePublicUrl() {
+  return location.hostname.endsWith('.onrender.com') || location.hostname.endsWith('.github.io')
+    ? 'https://conallbrown123.github.io/ember-white-void/'
+    : `${location.origin}${location.pathname}`;
+}
+function shareScoreText() {
+  if (S.mode === 'missions') {
+    const reached = S.bestMission > 0 ? `M${S.bestMission}` : `M${S.mission}`;
+    return `I reached ${reached} in EMBER — White Void! Can you beat it?`;
+  }
+  return `I hit Wave ${S.wave} (${S.score} pts) in EMBER — White Void! Can you beat it?`;
+}
+document.getElementById('btnShareScore').onclick = () => {
+  const text = shareScoreText(), url = gamePublicUrl();
+  const btn = document.getElementById('btnShareScore');
+  if (navigator.share) {
+    navigator.share({ title: 'EMBER — White Void', text, url }).catch(() => {});
+  } else {
+    try { navigator.clipboard?.writeText(`${text} ${url}`); } catch (_) {}
+    const orig = btn.textContent; btn.textContent = 'Copied!';
+    setTimeout(() => { btn.textContent = orig; }, 1400);
+  }
+};
+let _titleOpen = true;
+function hideTitle() {
+  if (!_titleOpen) return;
+  _titleOpen = false;
+  const ov = document.getElementById('titleOverlay');
+  if (ov) { ov.classList.add('fade-out'); setTimeout(() => ov.classList.add('hidden'), 240); }
+}
+function startFromTitle(mode) {
+  Audio.unlock();
+  hideTitle();
+  if (mode && mode !== S.mode) setMode(mode);
+}
+document.getElementById('btnTitlePlay').onclick = () => startFromTitle('training');
+document.getElementById('btnTitleMissions').onclick = () => startFromTitle('missions');
+document.getElementById('btnTitleDuel').onclick = () => startFromTitle('duel');
+document.getElementById('btnTitleBattle').onclick = () => startFromTitle('battlefield');
 document.getElementById('btnCloseDuel').onclick = () => document.getElementById('duelModal').classList.add('hidden');
 document.getElementById('btnConn').onclick = () => Net.connect(document.getElementById('srvInp').value);
 document.getElementById('btnCreate').onclick = () => Net.send({ type: 'create_room', requestId: nextCastId('req'), cred: Net.cred, element: S.player.element });
@@ -4703,10 +4824,7 @@ document.getElementById('btnReady').onclick = () => Net.send({ type: 'ready', re
 document.getElementById('btnLeave').onclick = () => { Net.send({ type: 'leave_room' }); Net.room = ''; Net.phase = 'lobby'; Net.ready = false; safeDel('ember_room'); S.opp = null; Net.ui(); };
 document.getElementById('btnCopyCode').onclick = () => { try { navigator.clipboard?.writeText(Net.room); } catch (_) {} Net.note('Copied room code ' + Net.room + '.', 'ok'); };
 function inviteUrl() {
-  const base = location.hostname.endsWith('.onrender.com') || location.hostname.endsWith('.github.io')
-    ? 'https://conallbrown123.github.io/ember-white-void/'
-    : `${location.origin}${location.pathname}`;
-  return `${base}?room=${Net.room}`;
+  return `${gamePublicUrl()}?room=${Net.room}`;
 }
 document.getElementById('btnCopyLink').onclick = () => {
   try { navigator.clipboard?.writeText(inviteUrl()); Net.note('Copied fast invite link (private reconnect token excluded).', 'ok'); }
@@ -4720,6 +4838,7 @@ const keys = {};
 addEventListener('keydown', e => {
   if (document.activeElement?.tagName === 'INPUT') return;
   const k = e.key.toLowerCase();
+  if (_titleOpen && (k === 'enter' || k === ' ')) { e.preventDefault(); startFromTitle('training'); return; }
   if (['arrowleft','arrowright','arrowup','arrowdown',' '].includes(k)) e.preventDefault();
   if (e.repeat) return; Audio.unlock(); keys[k] = true;
   if (k === 'a' || k === 'arrowleft') S.inp.l = true;
@@ -4917,7 +5036,17 @@ const Presence = {
   },
 };
 
-resize(); setEl('fire'); Net.init(); Presence.init(); requestAnimationFrame(loop);
+resize(); setEl('fire'); Net.init(); Presence.init();
+if (S.bestMission > 0) {
+  const tb = document.getElementById('titleBest');
+  if (tb) { tb.textContent = `Best Mission Cleared · M${S.bestMission}`; tb.classList.remove('hidden'); }
+}
+if (Net.pendingInvite) {
+  _titleOpen = false;
+  document.getElementById('titleOverlay')?.classList.add('hidden');
+  setMode('duel');
+}
+requestAnimationFrame(loop);
 window.__EMBER_V3__ = { S, setMode, setEl, startAct, relAct, tickFixed, Net };
 window.__EMBER_V4__ = window.__EMBER_V3__;
 })();

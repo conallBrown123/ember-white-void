@@ -746,6 +746,22 @@ const server = http.createServer((req, res) => {
     });
     return;
   }
+  const STATIC_ASSETS = {
+    '/manifest.json': 'application/manifest+json; charset=utf-8',
+    '/og-preview.png': 'image/png',
+    '/icon-192.png': 'image/png',
+    '/icon-512.png': 'image/png',
+    '/apple-touch-icon.png': 'image/png',
+  };
+  if (STATIC_ASSETS[pathname]) {
+    const assetPath = path.join(__dirname, pathname.slice(1));
+    fs.readFile(assetPath, (err, data) => {
+      if (err) { res.writeHead(404); return res.end('not found'); }
+      res.writeHead(200, { 'Content-Type': STATIC_ASSETS[pathname], 'Cache-Control': 'public, max-age=86400' });
+      res.end(req.method === 'HEAD' ? undefined : data);
+    });
+    return;
+  }
   fs.readFile(INDEX_PATH, (err, data) => {
     if (err) { res.writeHead(500); return res.end('index.html not found'); }
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });

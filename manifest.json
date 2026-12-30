@@ -1,0 +1,24 @@
+{
+  "name": "EMBER \u2014 White Void",
+  "short_name": "EMBER",
+  "description": "Minimalist 2D elemental-bending fighter with real-time Navier-Stokes Fire/Air, SPH Water/Ice/Lava, Earth fracture, Missions, and live PvP duels.",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#fbfbfa",
+  "theme_color": "#fbfbfa",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
