@@ -331,9 +331,10 @@ const EL = {
 const ABS = {
   fire: [
     { id: 'strike',      label: 'Strike',   sub: 'L·R·KICK', key: 'J', mode: 'repeat', cd: 0.04 },
-    { id: 'fire_blast',  label: 'Blast',    sub: 'CHARGE',   key: 'K', mode: 'charge', cd: 0.55, max: 1.2 },
+    { id: 'fire_blast',  label: 'Blast',    sub: 'WHEEL',    key: 'K', mode: 'charge', cd: 0.55, max: 1.2 },
     { id: 'fire_stream', label: 'Stream',   sub: 'HOLD',     key: 'L', mode: 'hold',   cd: 0.28 },
     { id: 'flame_sweep', label: 'Sweep',    sub: 'KICK',     key: 'I', mode: 'tap',    cd: 0.62 },
+    { id: 'fire_rise',   label: 'Rise',     sub: 'TWIN JET', key: 'U', mode: 'tap',    cd: 0.95 },
   ],
   lightning: [
     { id: 'l_strike',    label: 'Strike',   sub: '4-LIMB',   key: 'J', mode: 'repeat', cd: 0.04 },
@@ -343,8 +344,8 @@ const ABS = {
   ],
   water: [
     { id: 'w_strike',    label: 'Strike',   sub: '4-LIMB',   key: 'J', mode: 'repeat', cd: 0.04 },
-    { id: 'w_shot',      label: 'Shot',     sub: 'CHARGE',   key: 'K', mode: 'charge', cd: 0.58, max: 1.2 },
-    { id: 'w_wave',      label: 'Wave',     sub: 'HOLD',     key: 'L', mode: 'hold',   cd: 0.68 },
+    { id: 'w_shot',      label: 'Orb',      sub: 'CHARGE',   key: 'K', mode: 'charge', cd: 0.58, max: 1.2 },
+    { id: 'w_wave',      label: 'Arch',     sub: 'HOLD',     key: 'L', mode: 'hold',   cd: 0.68 },
     { id: 'w_geyser',    label: 'Geyser',   sub: 'ERUPT',    key: 'I', mode: 'tap',    cd: 0.85 },
   ],
   ice: [
@@ -355,22 +356,23 @@ const ABS = {
   ],
   earth: [
     { id: 'e_strike',    label: 'Strike',   sub: '4-LIMB',   key: 'J', mode: 'repeat', cd: 0.04 },
-    { id: 'e_barrage',   label: 'Barrage',  sub: 'PLATFORM', key: 'K', mode: 'tap',    cd: 1.25 },
-    { id: 'e_shard',     label: 'Shard',    sub: 'SRC ROCK', key: 'L', mode: 'tap',    cd: 0.78 },
-    { id: 'e_breaker',   label: 'Breaker',  sub: 'FORMATION',key: 'I', mode: 'tap',    cd: 1.0  },
-    { id: 'e_launch',    label: 'Launch',   sub: 'SMASH',    key: 'U', mode: 'tap',    cd: 0.92 },
+    { id: 'e_barrage',   label: 'Fists',    sub: 'BARRAGE',  key: 'K', mode: 'tap',    cd: 1.25 },
+    { id: 'e_shard',     label: 'Boulder',  sub: 'SHARD',    key: 'L', mode: 'tap',    cd: 0.78 },
+    { id: 'e_breaker',   label: 'Breaker',  sub: 'SHARDS',   key: 'I', mode: 'tap',    cd: 1.0  },
+    { id: 'e_launch',    label: 'Spikes',   sub: 'ERUPT',    key: 'U', mode: 'tap',    cd: 0.92 },
   ],
   lava: [
     { id: 'v_strike',    label: 'Strike',   sub: '4-LIMB',   key: 'J', mode: 'repeat', cd: 0.04 },
-    { id: 'v_boulder',   label: 'Boulder',  sub: 'CHARGE',   key: 'K', mode: 'charge', cd: 0.92, max: 1.1 },
+    { id: 'v_boulder',   label: 'Meteor',   sub: 'CHARGE',   key: 'K', mode: 'charge', cd: 0.92, max: 1.1 },
     { id: 'v_flow',      label: 'Flow',     sub: 'HOLD',     key: 'L', mode: 'hold',   cd: 0.78 },
-    { id: 'v_erupt',     label: 'Erupt',    sub: 'COLUMN',   key: 'I', mode: 'tap',    cd: 1.15 },
+    { id: 'v_erupt',     label: 'Fist',     sub: 'ERUPT',    key: 'I', mode: 'tap',    cd: 1.15 },
   ],
   air: [
     { id: 'a_strike',    label: 'Strike',   sub: '4-LIMB',   key: 'J', mode: 'repeat', cd: 0.04 },
-    { id: 'a_blast',     label: 'Blast',    sub: 'CHARGE',   key: 'K', mode: 'charge', cd: 0.42, max: 1.1 },
-    { id: 'a_vortex',    label: 'Vortex',   sub: 'HOLD',     key: 'L', mode: 'hold',   cd: 0.65 },
-    { id: 'a_tornado',   label: 'Tornado',  sub: 'TRAVEL',   key: 'I', mode: 'tap',    cd: 1.35 },
+    { id: 'a_blast',     label: 'Rings',    sub: 'CHARGE',   key: 'K', mode: 'charge', cd: 0.42, max: 1.1 },
+    { id: 'a_vortex',    label: 'Dome',     sub: 'HOLD',     key: 'L', mode: 'hold',   cd: 0.65 },
+    { id: 'a_tornado',   label: 'Tornado',  sub: 'SPIRAL',   key: 'I', mode: 'tap',    cd: 1.35 },
+    { id: 'a_sphere',    label: 'Sphere',   sub: 'RIDE',     key: 'U', mode: 'tap',    cd: 0.95 },
   ],
 };
 
@@ -1122,10 +1124,21 @@ class VFX {
       }
     }
 
-    // 3. FIRE (sharp hand-drawn anime tapered ribbons — crimson contour, vivid orange sweep, pale gold needle, OPEN negative space! ref_01–11)
+    // 3. FIRE (sharp hand-drawn anime tapered ribbons — dark ink edge, crimson contour, vivid orange sweep, pale gold needle! ref_01–11)
     const FL = this.flames;
     if (FL.length > 0) {
-      // Pass 1: crisp deep-red / crimson ink-edged outer flicks
+      // Pass 0: crisp dark ink-brown outer sketch edge (gives ref_01/05/07/09 punch!)
+      for (const f of FL) {
+        const t = f.life / f.maxLife;
+        const sz = f.size * (t < 0.16 ? lerp(0.75, 1.32, t / 0.16) : lerp(1.32, 0.22, (t - 0.16) / 0.84));
+        const a = clamp((1 - t * t) * 0.92, 0, 0.88);
+        ctx.globalAlpha = a;
+        if (f.hist && f.hist.length >= 2) {
+          const pts = [...f.hist, { x: f.x + f.vx * 0.025, y: f.y + f.vy * 0.025 }];
+          this._drawRibbon(ctx, pts, sz * 1.66 + 2.4, 0.8, '#450a0a', false);
+        }
+      }
+      // Pass 1: crisp deep-red / crimson outer flicks
       for (const f of FL) {
         const t = f.life / f.maxLife;
         const sz = f.size * (t < 0.16 ? lerp(0.75, 1.32, t / 0.16) : lerp(1.32, 0.22, (t - 0.16) / 0.84));
@@ -1796,6 +1809,10 @@ function stageDurs(id, limb) {
       return { p: 0.16, i: 0.16, c: 0.06, r: 0.22, k: 0.30 }; // dodgeable windup!
     case 'a_tornado':
       return { p: 0.11, i: 0.10, c: 0.08, r: 0.18, k: 0.24 };
+    case 'fire_rise':
+      return { p: 0.06, i: 0.05, c: 0.24, r: 0.24, k: 0.18 };
+    case 'a_sphere':
+      return { p: 0.06, i: 0.05, c: 0.42, r: 0.14, k: 0.18 };
     default:
       return { p: 0.08, i: 0.07, c: 0.05, r: 0.16, k: 0.20 };
   }
@@ -2014,26 +2031,23 @@ function poseAction(f, a) {
     return;
   }
 
-  // --- WATER SHOT: Tai Chi circular gathering from floor pool -> two-handed rolling push ---
+  // --- WATER ORB (ref_25): one arm straight UP supporting massive swirling orb -> two-handed push ---
   if (a.id === 'w_shot') {
     const ch = clamp(a.charge / 1.2, 0, 1);
     f.handF = 'open'; f.handB = 'open';
     if (s === 'prep') {
-      p.hx = -4; p.hy = 16; p.lean = 0.24; p.head = 0.14;
-      p.fhx = 24; p.fhy = -30; p.bhx = 10; p.bhy = -34;
-      p.ffx = 26; p.bfx = -24; p.ffy = 0; p.bfy = 0;
+      p.hx = 0; p.hy = 12; p.lean = 0.08; p.head = -0.12;
+      p.fhx = 14; p.fhy = 8; p.bhx = -14; p.bhy = -18;
+      p.ffx = 28; p.bfx = -28; p.ffy = 0; p.bfy = 0;
     } else if (s === 'init' || s === 'control') {
-      // Smooth continuous circular Tai Chi arm guidance!
-      const ang = S.time * (4.6 + ch * 2.4);
-      const rad = 11 + ch * 6;
-      p.hx = -4 + Math.sin(ang) * 4; p.hy = 11 + Math.cos(ang) * 3;
-      p.lean = 0.04 + Math.sin(ang) * 0.08; p.head = -0.05; p.twist = Math.cos(ang) * 0.55;
-      p.fhx = 26 + Math.cos(ang) * rad; p.fhy = -8 + Math.sin(ang) * rad;
-      p.bhx = 18 - Math.cos(ang) * rad; p.bhy = -16 - Math.sin(ang) * rad;
-      p.ffx = 26; p.bfx = -34; p.ffy = 0; p.bfy = 0;
+      const wob = Math.sin(S.time * 6.5) * 3;
+      p.hx = 0; p.hy = 6; p.lean = -0.06; p.head = -0.22; p.twist = 0.25;
+      p.fhx = 4 + wob * 0.4; p.fhy = 60 + ch * 8; // straight up holding overhead orb!
+      p.bhx = -24; p.bhy = -22 + wob;
+      p.ffx = 30; p.bfx = -30; p.ffy = 0; p.bfy = 0;
     } else if (s === 'release') {
       const ex = easeOut(clamp(u * 2.1, 0, 1));
-      p.hx = 11 * ex; p.hy = 10; p.lean = 0.26 * ex; p.head = -0.14; p.twist = 0.22;
+      p.hx = 11 * ex; p.hy = 10; p.lean = 0.28 * ex; p.head = -0.14; p.twist = 0.22;
       p.fhx = 50; p.fhy = 8; p.bhx = 40; p.bhy = -2;
       p.ffx = 32; p.bfx = -34; p.ffy = 0; p.bfy = 0; p.bToe = 0.5 * ex;
     } else poseRecover(f, p, d, a, 1);
@@ -2079,18 +2093,18 @@ function poseAction(f, a) {
     return;
   }
 
-  // --- LAVA BOULDER: deep heavy Hung Gar extraction squat -> brutal forward heave ---
+  // --- LAVA METEOR (ref_24): deep brace -> both arms hoisted high overhead holding giant cracked meteor ---
   if (a.id === 'v_boulder') {
     const ch = clamp(a.charge / 1.1, 0, 1);
-    f.handF = 'fist'; f.handB = 'fist';
+    f.handF = 'open'; f.handB = 'open';
     if (s === 'prep' || s === 'init' || s === 'control') {
-      p.hx = 2; p.hy = 18 + ch * 3; p.lean = 0.24; p.head = -0.14; p.twist = -0.35;
-      p.fhx = 22; p.fhy = -18 + ch * 12; p.bhx = 12; p.bhy = -26 + ch * 10;
-      p.ffx = 32; p.bfx = -36; p.ffy = 0; p.bfy = 0;
+      p.hx = 0; p.hy = 12; p.lean = -0.06; p.head = -0.22; p.twist = 0.0;
+      p.fhx = 18; p.fhy = 52 + ch * 10; p.bhx = -18; p.bhy = 50 + ch * 10;
+      p.ffx = 24; p.ffy = -10 * ch; p.bfx = -24; p.bfy = 0; p.fKb = -1;
     } else if (s === 'release') {
       const ex = easeOut(clamp(u * 2.2, 0, 1));
       p.hx = 14 * ex; p.hy = 13; p.lean = 0.36 * ex; p.head = -0.22; p.twist = 0.75 * ex;
-      p.fhx = 52; p.fhy = 10; p.bhx = -14; p.bhy = -10;
+      p.fhx = 52; p.fhy = 10; p.bhx = 34; p.bhy = 4;
       p.ffx = 34; p.bfx = -34; p.ffy = 0; p.bfy = 0;
     } else poseRecover(f, p, d, a, 1);
     return;
@@ -2296,8 +2310,25 @@ function poseAction(f, a) {
     return;
   }
 
-  // --- GEYSER / ERUPTION / EARTH LAUNCH: deep floor gather -> explosive upward wrench ---
-  if (a.id === 'w_geyser' || a.id === 'v_erupt' || a.id === 'e_launch') {
+  // --- LAVA FIST (ref_20): deep crouched slam fist into cracked magma floor -> pull giant molten fist up! ---
+  if (a.id === 'v_erupt') {
+    f.handF = 'fist'; f.handB = 'fist';
+    if (s === 'prep' || s === 'init') {
+      p.hx = 2; p.hy = 20; p.lean = 0.34; p.head = 0.08; p.twist = -0.35;
+      p.fhx = 18; p.fhy = -48; p.bhx = -8; p.bhy = 4;
+      p.ffx = 26; p.bfx = -34; p.ffy = 0; p.bfy = 0;
+    } else if (s === 'control' || s === 'release') {
+      const k = s === 'control' ? easeOut(u) : 1;
+      p.hx = 4; p.hy = lerp(20, 14, k); p.lean = lerp(0.34, 0.16, k); p.head = -0.14; p.twist = lerp(-0.35, 0.35, k);
+      p.fhx = 16; p.fhy = -48; // planted knuckle slam on magma floor!
+      p.bhx = -8; p.bhy = lerp(4, 46, k); // pulling up giant molten wave fist!
+      p.ffx = 28; p.bfx = -34; p.ffy = 0; p.bfy = 0;
+    } else poseRecover(f, p, d, a, 1);
+    return;
+  }
+
+  // --- GEYSER / EARTH SPIKES: deep floor gather -> explosive upward wrench ---
+  if (a.id === 'w_geyser' || a.id === 'e_launch') {
     const heavy = a.id !== 'w_geyser';
     f.handF = heavy ? 'fist' : 'open'; f.handB = heavy ? 'fist' : 'open';
     if (s === 'prep' || s === 'init') {
@@ -2325,6 +2356,32 @@ function poseAction(f, a) {
       p.fhx = lerp(14, 50, k); p.fhy = 12; p.bhx = -22; p.bhy = -10;
       p.ffx = 32; p.bfx = -34; p.bToe = 0.6;
     } else poseRecover(f, p, d, a, 0.9);
+    return;
+  }
+
+  // --- FIRE TWIN JET RISE (ref_07): bent-knee heroic rocket leap with both arms blasting straight down! ---
+  if (a.id === 'fire_rise') {
+    f.handF = 'open'; f.handB = 'open';
+    if (s === 'prep') {
+      p.hx = 0; p.hy = 18; p.lean = 0.16; p.fhx = 18; p.fhy = -26; p.bhx = -18; p.bhy = -26; p.ffx = 20; p.bfx = -20;
+    } else if (s === 'init' || s === 'control' || s === 'release') {
+      p.hx = 0; p.hy = 2; p.lean = -0.05; p.head = -0.08;
+      p.fhx = 22; p.fhy = -16; p.bhx = -22; p.bhy = -16;
+      p.ffx = 14; p.ffy = -34; p.bfx = -12; p.bfy = -10; p.fKb = -1; p.bKb = -1; p.fToe = 0.8; p.bToe = 0.9;
+    } else poseRecover(f, p, d, a, 0.85);
+    return;
+  }
+
+  // --- AIR SPHERE RIDE (ref_33): agile crouched surf balancing atop swirling teal Air Ball! ---
+  if (a.id === 'a_sphere') {
+    f.handF = 'open'; f.handB = 'open';
+    if (s === 'prep') {
+      p.hx = 0; p.hy = 14; p.lean = 0.22; p.fhx = 22; p.fhy = -16; p.bhx = -18; p.bhy = -10;
+    } else if (s === 'init' || s === 'control' || s === 'release') {
+      p.hx = 4; p.hy = 6; p.lean = 0.34; p.head = -0.2; p.twist = 0.35;
+      p.fhx = 34; p.fhy = 4; p.bhx = -24; p.bhy = -6;
+      p.ffx = 18; p.ffy = -26; p.bfx = -16; p.bfy = -20; p.fKb = -1; p.bKb = -1; p.fToe = 0.6; p.bToe = 0.6;
+    } else poseRecover(f, p, d, a, 0.85);
     return;
   }
 
@@ -2461,25 +2518,35 @@ function updateAct(f, dt) {
       for (let k = 0; k < 4; k++) S.vfx.spark(f.x + dir * rand(10, 32), f.y - 68 + rand(-22, 22), rand(-80, 80), rand(-80, 80), 9, '#a5b4fc', 0.14);
     }
     if (a.id === 'e_barrage') {
-      // Stomp hits floor BEFORE extracting platform & boulders!
-      S.vfx.crack(f.x, 96, '#292524', 2.0); S.shake = Math.max(S.shake, 6); Audio.cast('earth');
-      const plat = { x: f.x, y: GROUND_Y, tgtY: GROUND_Y - 36, w: 96, h: 4, life: 0, max: 2.2 };
+      // Stomp hits floor BEFORE extracting platform & giant sculpted stone fists (ref_16)!
+      S.vfx.crack(f.x, 128, '#292524', 2.4); S.shake = Math.max(S.shake, 7); Audio.cast('earth');
+      const plat = { x: f.x, y: GROUND_Y, tgtY: GROUND_Y - 40, w: 102, h: 6, life: 0, max: 2.35 };
       S.platforms.push(plat); a.plat = plat;
-      a.boulders = [-58, 48, 86].map((ox, idx) => ({
-        x: f.x + dir * ox, y: GROUND_Y + 6, tgtY: GROUND_Y - (96 + idx * 24), r: 15 + idx * 3,
-        poly: makeStonePoly(15 + idx * 3, a.seed + idx * 17, true), fired: false,
+      a.boulders = [[-70, 102, 24], [64, 134, 27], [108, 92, 22]].map(([ox, hOff, r], idx) => ({
+        x: f.x + dir * ox, y: GROUND_Y + 6, tgtY: GROUND_Y - hOff, r, isFist: true, dir,
+        poly: makeStonePoly(r, a.seed + idx * 17, true), fired: false,
       }));
       for (const b of a.boulders) S.stones.push(b);
     } else if (a.id === 'e_shard') {
-      // Stomp lifts ONE real source rock directly in front of the fighter's fists!
-      S.vfx.crack(f.x + dir * 58, 62, '#292524', 1.6); Audio.cast('earth');
-      const sr = { x: f.x + dir * 58, y: GROUND_Y + 12, tgtY: GROUND_Y - 66, r: 30, chipsLeft: 3, poly: makeStonePoly(30, a.seed, true), dead: false };
+      // Stomp lifts ONE real source rock directly in front of the fighter's fists (ref_13/14)!
+      S.vfx.crack(f.x + dir * 64, 92, '#292524', 2.0); Audio.cast('earth');
+      const sr = { x: f.x + dir * 64, y: GROUND_Y + 12, tgtY: GROUND_Y - 76, r: 36, chipsLeft: 3, poly: makeStonePoly(36, a.seed, true), dead: false };
       a.srcRock = sr; S.sources.push(sr); a.shardsLeft = 3;
     } else if (a.id === 'e_breaker') {
-      // Stomp raises jagged formation in front of fighter at punch height BEFORE fist contact!
-      S.vfx.crack(f.x + dir * 64, 74, '#292524', 1.6); Audio.cast('earth');
-      const fm = { x: f.x + dir * 64, y: GROUND_Y + 10, tgtY: GROUND_Y - 68, r: 36, poly: makeStonePoly(36, a.seed, true), dead: false };
+      // Stomp raises jagged crater shard formation in front of fighter at punch height (ref_15)!
+      S.vfx.crack(f.x + dir * 68, 94, '#292524', 1.9); Audio.cast('earth');
+      const fm = { x: f.x + dir * 68, y: GROUND_Y + 10, tgtY: GROUND_Y - 72, r: 38, poly: makeStonePoly(38, a.seed, true), dead: false };
       a.formation = fm; S.sources.push(fm);
+    } else if (a.id === 'fire_rise') {
+      // Launch straight skyward on twin blazing flame jets (ref_07)!
+      f.vy = -790; f.onGround = false; f.skyfallUsed = false; f.skyfallWin = SKYFALL_WINDOW + 0.5;
+      S.shake = Math.max(S.shake, 5); Audio.cast('fire');
+      S.effects.push({ kind: 'fire_jets', owner: f.id, x: f.x, y: f.y, life: 0, max: 0.62 });
+      areaHit(f, a.castId, a.roundId, f.x, GROUND_Y - 40, 86, 16, dir * 120, -280, 'fire', 1.8);
+    } else if (a.id === 'a_sphere') {
+      // Hop onto swirling teal Air Ball scooter dash (ref_33)!
+      f.vy = -220; f.onGround = false; Audio.cast('air');
+      a.hitSet = new Set();
     }
   } else if (a.stage === 'init' && a.t >= d.i) {
     a.stage = 'control'; a.t = 0;
@@ -2491,7 +2558,26 @@ function updateAct(f, dt) {
       Audio.freeze();
     }
   } else if (a.stage === 'control') {
-    if (a.id === 'flame_sweep') {
+    if (a.id === 'fire_rise') {
+      f.vy = Math.min(f.vy, -190); // buoyant upward rocket push
+      if (Math.random() < 0.7) {
+        S.vfx.flame(f.x - 16, f.y + 4, rand(-30, 10), rand(220, 380), rand(9, 14), 0.24, 1.0);
+        S.vfx.flame(f.x + 16, f.y + 4, rand(-10, 30), rand(220, 380), rand(9, 14), 0.24, 1.0);
+      }
+      if (a.t >= d.c) { a.stage = 'release'; a.t = 0; }
+    } else if (a.id === 'a_sphere') {
+      f.vx = a.dir * 520; f.y = Math.min(f.y, GROUND_Y - 38); f.vy = Math.min(f.vy, 0);
+      S.vfx.air.inject(f.x, f.y - 12, 68, a.dir * 260, -40, 260);
+      for (const t of targets(f)) {
+        const key = `${t.id}@${t.gen}`;
+        if (!a.hitSet.has(key) && Math.abs(t.x - f.x) < 58 && Math.abs(t.y - f.y) < 76) {
+          a.hitSet.add(key);
+          const dmg = canDamage(a.castId, a.roundId, t, undefined, 16);
+          if (dmg > 0) t.dmg(dmg, a.dir * 310, -210, 'air', f.id);
+        }
+      }
+      if (a.t >= d.c) { a.stage = 'release'; a.t = 0; }
+    } else if (a.id === 'flame_sweep') {
       if (a.t >= d.c) { a.stage = 'release'; a.t = 0; fireAct(f, a); }
     } else if (a.id === 'skyfall') {
       // Cancel unemitted bursts if landed early!
@@ -2503,7 +2589,7 @@ function updateAct(f, dt) {
         const spread = (a.burstsFired - 2) * 0.075;
         const spd = 610;
         const vx = a.dir * spd * Math.cos(0.68 + spread), vy = spd * Math.sin(0.68 + spread);
-        if (a.burstsFired === 0) S.vfx.accent(h.x + a.dir * 12, h.y + 8, 8, 30, 1.1, 0.34, 0.42, '#dc2626', false);
+        if (a.burstsFired === 0) S.vfx.accent(h.x + a.dir * 12, h.y + 8, 12, 38, 1.15, 0.34, 0.45, '#dc2626', false);
         S.projs.push({
           kind: 'sky_burst', castId: a.castId, roundId: a.roundId, budgetMax: SKYFALL_DAMAGE_BUDGET,
           owner: f.id, team: f.team, el: 'fire', x: h.x, y: h.y, px: h.x, py: h.y,
@@ -2517,19 +2603,18 @@ function updateAct(f, dt) {
       a.charge = Math.min(a.def.max || 1.2, a.charge + dt);
       const cx = (f.j.fh.x + f.j.bh.x) * 0.5 + dir * 10, cy = (f.j.fh.y + f.j.bh.y) * 0.5;
       if (a.id === 'fire_blast') {
-        S.vfx.flame(cx + rand(-8, 8), cy + rand(-6, 6), rand(-35, 35), -rand(30, 90), 8 + (a.charge / 1.2) * 12, 0.2, 1.0);
+        S.vfx.flame(cx + rand(-10, 10), cy + rand(-8, 8), rand(-45, 45), -rand(30, 100), 9 + (a.charge / 1.2) * 12, 0.2, 1.0);
       } else if (a.id === 'w_shot') {
-        // Pull water UPWARD from floor pool (adds liquid mass, does NOT inflate a sphere!)
-        S.vfx.water(f.x + dir * rand(12, 54), GROUND_Y - 4, (cx - (f.x + dir * 32)) * 4.5, -rand(240, 420), rand(4, 7), 0.55, 0);
+        // Pull water gently upward from floor puddle into the massive overhead Water Orb (ref_25)!
+        if (Math.random() < 0.28) S.vfx.water(f.x + rand(-28, 28), GROUND_Y - 4, (f.j.fh.x - f.x) * 2.2, -rand(280, 440), rand(3.5, 5.5), 0.45, 0);
       } else if (a.id === 'i_spear') {
         S.vfx.water(cx + rand(-14, 14), cy + rand(-10, 10), rand(-30, 30), rand(-40, 20), 4.5, 0.35, 0.75);
       } else if (a.id === 'v_boulder') {
-        S.vfx.magma(cx + rand(-8, 8), cy + rand(-8, 8), rand(-35, 35), -rand(20, 70), rand(6, 10), 0.45);
+        if (Math.random() < 0.55) S.vfx.magma(f.x + rand(-34, 34), f.y - 148 + rand(-8, 12), rand(-18, 18), rand(50, 140), rand(5, 8), 0.48);
       } else if (a.id === 'l_bolt' && Math.random() < 0.32) {
         S.vfx.spark(cx + rand(-18, 18), cy + rand(-18, 18), rand(-60, 60), rand(-60, 60), 8, '#a5b4fc', 0.12);
       } else if (a.id === 'a_blast') {
-        S.vfx.air.inject(cx, cy, 56, dir * 40, -10, 180);
-        if (Math.random() < 0.45) S.vfx.airPuff(cx + rand(-26, 26), cy + rand(-26, 26), 0, 0, 0.3);
+        S.vfx.air.inject(f.x, f.y - 68, 72, dir * 40, -10, 260);
       }
       if (!a.hold || a.charge >= (a.def.max || 1.2)) {
         a.stage = 'release'; a.t = 0;
@@ -2546,17 +2631,16 @@ function updateAct(f, dt) {
       // Damage requires visible arrival!
       a.frontDist = Math.min(maxR, a.frontDist + spd * dt);
       if (a.id === 'fire_stream') {
-        for (let k = 0; k < 5; k++) S.vfx.flame(ox + dir * rand(0, 75), oy + rand(-9, 9), dir * rand(680, 960), rand(-45, 38), rand(11, 20), rand(0.28, 0.48), 1.0);
-        if (Math.random() < 0.7) S.vfx.spark(ox + dir * rand(10, 80), oy + rand(-12, 12), dir * rand(420, 780), rand(-110, 100), 10, '#fde047', 0.34);
+        for (let k = 0; k < 5; k++) S.vfx.flame(ox + dir * rand(0, 75), oy + rand(-9, 9), dir * rand(680, 960), rand(-45, 38), rand(12, 22), rand(0.28, 0.48), 1.0);
+        if (Math.random() < 0.7) S.vfx.spark(ox + dir * rand(10, 80), oy + rand(-12, 12), dir * rand(420, 780), rand(-110, 100), 11, '#fde047', 0.34);
       } else if (a.id === 'w_wave') {
-        for (let k = 0; k < 4; k++) S.vfx.water(f.x + dir * rand(28, 72), GROUND_Y - rand(6, 52), dir * rand(280, 440), rand(-130, 10), rand(6, 11), 0.78, 0);
-        if (Math.random() < 0.16) S.vfx.puddle(f.x + dir * Math.min(maxR, a.frontDist), 92, 'water', 1.6);
+        if (Math.random() < 0.45) S.vfx.water(f.x + dir * rand(40, Math.min(220, a.frontDist + 40)), GROUND_Y - rand(16, 86), dir * rand(180, 320), rand(-120, -10), rand(4, 7), 0.58, 0);
+        if (Math.random() < 0.14) S.vfx.puddle(f.x + dir * Math.min(maxR, a.frontDist), 92, 'water', 1.6);
       } else if (a.id === 'v_flow') {
         for (let k = 0; k < 2; k++) S.vfx.magma(f.x + dir * rand(24, 62), GROUND_Y - rand(6, 20), dir * rand(180, 290), rand(-70, 0), rand(8, 13), 1.8);
         if (Math.random() < 0.18) S.vfx.puddle(f.x + dir * Math.min(maxR, a.frontDist * 0.8), 96, 'lava', 2.2);
       } else if (a.id === 'a_vortex') {
         S.vfx.air.inject(ox + dir * 90, oy, 88, dir * 320, 0, dir * 480);
-        for (let k = 0; k < 2; k++) S.vfx.airPuff(ox + dir * rand(10, 180), oy + rand(-42, 42), dir * 180, rand(-90, 90), 0.42);
       } else if (a.id === 'l_stream') {
         a.tick -= dt;
         if (a.tick <= 0) {
@@ -2588,7 +2672,7 @@ function updateAct(f, dt) {
     }
   } else if (a.stage === 'release') {
     if (a.id === 'e_barrage' && a.boulders) {
-      // Staggered launches from suspended positions — arm snap synced to actual release!
+      // Staggered launches of giant sculpted stone fists from suspended positions (ref_16)!
       a.launchT = Math.max(0, (a.launchT || 0) - dt);
       a.tick -= dt;
       if (a.tick <= 0) {
@@ -2597,7 +2681,7 @@ function updateAct(f, dt) {
           next.fired = true; a.tick = 0.14;
           a.launchArm = ((a.launchArm || 0) + 1) % 2; a.launchT = 0.14;
           const idx = S.stones.indexOf(next); if (idx >= 0) S.stones.splice(idx, 1);
-          S.projs.push({ kind: 'stone', castId: nextCastId('eb'), roundId: a.roundId, owner: f.id, team: f.team, el: 'earth', x: next.x, y: next.y, px: next.x, py: next.y, vx: dir * rand(540, 680), vy: rand(-110, -25), grav: 320, r: next.r, poly: next.poly, rot: 0, vr: dir * rand(5, 9), dmg: 12, kbX: 190, kbY: -90, life: 0, max: 1.5, hits: new Set() });
+          S.projs.push({ kind: 'stone', isFist: true, dir, castId: nextCastId('eb'), roundId: a.roundId, owner: f.id, team: f.team, el: 'earth', x: next.x, y: next.y, px: next.x, py: next.y, vx: dir * rand(560, 700), vy: rand(-75, 10), grav: 240, r: next.r, poly: next.poly, rot: 0, vr: 0, dmg: 14, kbX: 210, kbY: -100, life: 0, max: 1.5, hits: new Set() });
           Audio.cast('earth');
         }
       }
@@ -2749,21 +2833,21 @@ function fireAct(f, a) {
     areaHit(f, a.castId, a.roundId, tx, GROUND_Y - 68, 62, 24, dir * 100, -520, 'earth');
   } else if (id === 'v_boulder') {
     const ch = clamp(a.charge / 1.1, 0.2, 1);
-    S.projs.push({ kind: 'lava_boulder', castId: a.castId, roundId: a.roundId, owner: f.id, team: f.team, el: 'lava', x: ox, y: oy - 6, px: ox, py: oy, vx: dir * (440 + ch * 140), vy: -280, grav: 820, r: 22 + ch * 10, poly: makeStonePoly(22 + ch * 10, a.seed, true), rot: 0, vr: dir * 6, dmg: Math.round(22 + ch * 18), kbX: 280, kbY: -140, burn: 2.8, life: 0, max: 1.8, hits: new Set() });
+    S.projs.push({ kind: 'lava_boulder', castId: a.castId, roundId: a.roundId, owner: f.id, team: f.team, el: 'lava', x: f.x + dir * 10, y: f.y - 148, px: f.x, py: f.y - 148, vx: dir * (440 + ch * 140), vy: -190, grav: 760, r: 28 + ch * 12, poly: makeStonePoly(28 + ch * 12, a.seed, true), rot: 0, vr: dir * 4, dmg: Math.round(22 + ch * 18), kbX: 280, kbY: -140, burn: 2.8, life: 0, max: 1.8, hits: new Set() });
   } else if (id === 'v_erupt') {
-    const tx = a.fixedX; S.shake = Math.max(S.shake, 7); S.vfx.crack(tx, 96, '#c2410c', 2.0); S.vfx.puddle(tx, 108, 'lava', 2.6);
-    for (let i = 0; i < 22; i++) S.vfx.magma(tx + rand(-24, 24), GROUND_Y - rand(6, 22), rand(-110, 110), rand(-580, -280), rand(8, 13), 1.8);
-    areaHit(f, a.castId, a.roundId, tx, GROUND_Y - 76, 74, 28, dir * 110, -440, 'lava', 3.0);
+    // Rising molten lava wave ending in a giant cracked magma fist (ref_20/21)!
+    const tx = a.fixedX; S.shake = Math.max(S.shake, 8); S.vfx.crack(f.x + dir * 18, 120, '#dc2626', 2.4); S.vfx.crack(tx, 112, '#c2410c', 2.2); S.vfx.puddle(tx, 118, 'lava', 2.8);
+    S.effects.push({ kind: 'lava_fist', x: tx, dir, h: 175, life: 0, max: 0.92 });
+    for (let i = 0; i < 16; i++) S.vfx.magma(tx + rand(-28, 28), GROUND_Y - rand(6, 28), rand(-140, 140), rand(-560, -240), rand(7, 12), 1.6);
+    areaHit(f, a.castId, a.roundId, tx, GROUND_Y - 76, 82, 28, dir * 120, -450, 'lava', 3.0);
   } else if (id === 'a_blast') {
     const ch = clamp(a.charge / 1.1, 0.15, 1);
     S.vfx.air.inject(ox + dir * 24, oy, 110 + ch * 50, dir * (580 + ch * 320), 0, 0);
-    // Layered concentric oval palm pressure rings (ref_27 — ZERO hitbox!)
-    S.vfx.accent(ox + dir * 20, oy, 14, 76 + ch * 34, 0.34, 1.05, 0.28, '#0f766e', true);
-    S.vfx.accent(ox + dir * 42, oy, 10, 56 + ch * 26, 0.3, 0.92, 0.24, '#14b8a6', false);
-    for (let i = 0; i < 5; i++) S.vfx.spark(ox + dir * 12, oy + (i - 2) * 14, dir * rand(380, 620), (i - 2) * 28, rand(18, 32), '#0f766e', 0.2);
-    S.projs.push({ kind: 'air_blast', castId: a.castId, roundId: a.roundId, owner: f.id, team: f.team, el: 'air', x: ox, y: oy, px: ox, py: oy, vx: dir * 680, vy: 0, r: 34 + ch * 26, dmg: Math.round(14 + ch * 10), kbX: 440 + ch * 220, kbY: -140, life: 0, max: 0.56, hits: new Set() });
+    // Twin 3D perspective teal rings + sweeping wind cone beam (ref_28 — ZERO hitbox!)
+    S.effects.push({ kind: 'air_beam', x: ox + dir * 12, y: oy, dir, len: 210 + ch * 110, r: 42 + ch * 20, life: 0, max: 0.36 });
+    S.projs.push({ kind: 'air_blast', castId: a.castId, roundId: a.roundId, owner: f.id, team: f.team, el: 'air', x: ox, y: oy, px: ox, py: oy, vx: dir * 680, vy: 0, r: 36 + ch * 26, dmg: Math.round(14 + ch * 10), kbX: 440 + ch * 220, kbY: -140, life: 0, max: 0.56, hits: new Set() });
   } else if (id === 'a_tornado') {
-    S.effects.push({ kind: 'tornado', castId: a.castId, roundId: a.roundId, owner: f.id, team: f.team, x: f.x + dir * 110, vx: dir * 145, r: 78, h: 240, life: 0, max: 2.5, hit: new Set() });
+    S.effects.push({ kind: 'tornado', castId: a.castId, roundId: a.roundId, owner: f.id, team: f.team, x: f.x + dir * 118, vx: dir * 145, r: 82, h: 255, life: 0, max: 2.6, hit: new Set() });
   }
 }
 
@@ -3067,17 +3151,27 @@ function stepWorld(dt) {
 
     if (p.y >= GROUND_Y - p.r * 0.45) {
       if (p.kind === 'sky_burst') {
-        for (let k = 0; k < 6; k++) S.vfx.flame(p.x + rand(-18, 18), GROUND_Y - 4, rand(-110, 110), -rand(110, 240), rand(8, 14), 0.3, 1.0);
-        S.vfx.glint(p.x, GROUND_Y - 14, 11, '#f97316', 0.24);
+        S.effects.push({ kind: 'sky_flare', x: p.x, life: 0, max: 0.42 });
+        for (let k = 0; k < 6; k++) S.vfx.flame(p.x + rand(-22, 22), GROUND_Y - 4, rand(-110, 110), -rand(110, 250), rand(9, 15), 0.32, 1.0);
+        S.vfx.glint(p.x, GROUND_Y - 18, 12, '#f97316', 0.24);
         S.projs.splice(i, 1); continue;
       }
+      if (p.kind === 'fire_blast') {
+        S.effects.push({ kind: 'fire_dome', x: p.x, r: 72 + (p.ch || 0.5) * 48, life: 0, max: 0.48 });
+        S.shake = Math.max(S.shake, 7); S.projs.splice(i, 1); continue;
+      }
+      if (p.kind === 'stone' && p.isFist) {
+        S.effects.push({ kind: 'earth_burst', x: p.x, y: GROUND_Y - 10, r: 58, life: 0, max: 0.36 });
+        Audio.fracture(); S.projs.splice(i, 1); continue;
+      }
       if (p.kind === 'lava_boulder') {
-        S.vfx.puddle(p.x, 108, 'lava', 2.6); Audio.fracture();
+        S.vfx.puddle(p.x, 118, 'lava', 2.8); Audio.fracture();
+        S.effects.push({ kind: 'earth_burst', x: p.x, y: GROUND_Y - 12, r: 62, life: 0, max: 0.34, lava: true });
         for (let k = 0; k < 8; k++) S.vfx.magma(p.x, GROUND_Y - 6, rand(-150, 150), rand(-280, -60), 9, 1.8);
         S.projs.splice(i, 1); continue;
       }
       if (p.kind === 'water_shot') {
-        S.vfx.puddle(p.x, 96, 'water', 2.0);
+        S.vfx.puddle(p.x, 108, 'water', 2.2);
         for (let k = 0; k < 14; k++) S.vfx.water(p.x, GROUND_Y - 6, rand(-160, 160), rand(-260, -40), 7, 1.0, 0);
         S.projs.splice(i, 1); continue;
       }
@@ -3093,8 +3187,16 @@ function stepWorld(dt) {
         p.hits.add(key);
         const dmg = canDamage(p.castId, p.roundId, t, p.budgetMax, p.dmg);
         if (dmg > 0) t.dmg(dmg, Math.sign(p.vx || 1) * (p.kbX || 120), p.kbY || -60, p.el, p.owner, { burn: p.burn, slow: p.slow });
-        if (p.kind === 'stone' || p.kind === 'ice_spear' || p.kind === 'lava_boulder') {
+        if (p.kind === 'fire_blast') {
+          S.effects.push({ kind: 'fire_dome', x: p.x, r: 78 + (p.ch || 0.5) * 56, life: 0, max: 0.48 });
+          S.shake = Math.max(S.shake, 8);
+        } else if (p.kind === 'sky_burst') {
+          S.effects.push({ kind: 'sky_flare', x: p.x, life: 0, max: 0.36 });
+        } else if (p.kind === 'stone' || p.kind === 'ice_spear' || p.kind === 'lava_boulder') {
           Audio.fracture();
+          if (p.kind === 'stone' || p.kind === 'lava_boulder') {
+            S.effects.push({ kind: 'earth_burst', x: p.x, y: p.y, r: p.isFist ? 74 : 52, life: 0, max: 0.36, lava: p.kind === 'lava_boulder' });
+          }
           for (let k = 0; k < 4; k++) S.vfx.piece(p.x, p.y, rand(-180, 180), rand(-220, -20), makeSubPiecePoly(p.poly.pts, k, 2, 0.75), p.kind === 'ice_spear' ? 'rgba(207,250,254,0.88)' : p.kind === 'lava_boulder' ? '#292524' : '#78716c', p.kind === 'ice_spear' ? '#0369a1' : '#1c1917', 0.9, p.kind === 'ice_spear');
         }
         kill = true; break;
@@ -3105,7 +3207,10 @@ function stepWorld(dt) {
 
   for (let i = S.effects.length - 1; i >= 0; i--) {
     const e = S.effects[i]; e.life += dt; if (e.life >= e.max) { S.effects.splice(i, 1); continue; }
-    if (e.kind === 'ice_ridge') {
+    if (e.kind === 'fire_jets') {
+      const own = e.owner === S.player.id ? S.player : (S.opp && S.opp.id === e.owner ? S.opp : null);
+      if (own) { e.x = own.x; e.y = own.y; }
+    } else if (e.kind === 'ice_ridge') {
       const dist = clamp(e.life / e.max, 0, 1) * 320;
       const fx = e.x + e.dir * dist;
       for (const t of targets({ id: e.owner, team: e.team })) {
@@ -3244,6 +3349,481 @@ function drawDirtCurtain(x, y, r) {
   ctx.restore();
 }
 
+/* ============================================================================
+   PHOTO-MATCHED SCULPTURAL INK-AND-MARKER PROCEDURAL RENDERERS
+   (Zero static images — all live geometry driven by physics state & timing!)
+   ============================================================================ */
+function drawRockFist(x, y, r, rot, dir) {
+  // Sculpted multi-plane giant stone fist with wrist cuff, knuckles, thumb & cross-hatching (ref_16!)
+  const hAbove = clamp(GROUND_Y - y, 0, 260);
+  if (hAbove > 4) {
+    const ss = clamp(1 - hAbove / 260, 0.25, 1);
+    ctx.save(); ctx.fillStyle = `rgba(15,15,18,${(0.14 * ss).toFixed(3)})`;
+    ctx.beginPath(); ctx.ellipse(x, GROUND_Y + 1, r * 1.15 * ss, 4.5 * ss, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  }
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot || 0); ctx.scale(dir || 1, 1);
+  const s = r / 24;
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  // Tapered rocky forearm/wrist stub trailing behind fist
+  ctx.fillStyle = '#7c6f61'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 2.2;
+  ctx.beginPath(); ctx.moveTo(-36 * s, -11 * s); ctx.lineTo(-10 * s, -17 * s); ctx.lineTo(-6 * s, 16 * s); ctx.lineTo(-34 * s, 12 * s); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#c9b8a1';
+  ctx.beginPath(); ctx.moveTo(-34 * s, -9 * s); ctx.lineTo(-10 * s, -15 * s); ctx.lineTo(-9 * s, -1 * s); ctx.lineTo(-33 * s, 0); ctx.closePath(); ctx.fill();
+  // Main blocky fist palm
+  ctx.fillStyle = '#8b7d6b';
+  ctx.beginPath(); ctx.moveTo(-12 * s, -20 * s); ctx.lineTo(18 * s, -22 * s); ctx.lineTo(25 * s, -10 * s); ctx.lineTo(24 * s, 12 * s); ctx.lineTo(14 * s, 21 * s); ctx.lineTo(-12 * s, 19 * s); ctx.closePath(); ctx.fill(); ctx.stroke();
+  // Lit upper-back plane
+  ctx.fillStyle = '#d8c9b4';
+  ctx.beginPath(); ctx.moveTo(-10 * s, -18 * s); ctx.lineTo(16 * s, -20 * s); ctx.lineTo(14 * s, -4 * s); ctx.lineTo(-10 * s, -2 * s); ctx.closePath(); ctx.fill();
+  // Shaded underside plane + cross-hatch ink strokes
+  ctx.fillStyle = '#53493f';
+  ctx.beginPath(); ctx.moveTo(-10 * s, 8 * s); ctx.lineTo(22 * s, 8 * s); ctx.lineTo(13 * s, 19 * s); ctx.lineTo(-10 * s, 17 * s); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(20,17,14,0.45)'; ctx.lineWidth = 1.2;
+  for (let k = -8; k <= 12; k += 5) { ctx.beginPath(); ctx.moveTo(k * s, 9 * s); ctx.lineTo((k - 4) * s, 18 * s); ctx.stroke(); }
+  // 4 stacked sculpted stone fingers / knuckles along front face
+  ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 2.0;
+  for (let i = 0; i < 4; i++) {
+    const fy = -18 + i * 9.5;
+    ctx.fillStyle = i < 2 ? '#c4b49d' : '#857766';
+    ctx.beginPath(); ctx.roundRect(10 * s, fy * s, 16 * s, 8.5 * s, 3 * s); ctx.fill(); ctx.stroke();
+  }
+  // Curled thumb slab across bottom-center
+  ctx.fillStyle = '#b4a38d';
+  ctx.beginPath(); ctx.roundRect(-2 * s, 2 * s, 18 * s, 10 * s, 3.5 * s); ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+
+function drawEarthSpikes(x, y, hMax, scH, seed) {
+  // Asymmetric jagged faceted rock cluster with notched shoulders, cracked crater & sweeping dust arcs (ref_15/18/19!)
+  ctx.save(); ctx.translate(x, y);
+  // Wide cracked dirt crater slabs beneath spikes
+  ctx.fillStyle = '#736556'; ctx.strokeStyle = '#1b1714'; ctx.lineWidth = 1.9;
+  for (let i = -3; i <= 3; i++) {
+    const sx = i * 25 + (i % 2) * 3, sw = 28 + ((i * 17) & 9);
+    ctx.beginPath(); ctx.moveTo(sx - sw * 0.5, 4); ctx.lineTo(sx - sw * 0.35, -8 - Math.abs(i % 2) * 6); ctx.lineTo(sx + sw * 0.38, -5 - ((i + 4) % 3) * 4); ctx.lineTo(sx + sw * 0.5, 4); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(202,184,154,0.38)';
+  ctx.beginPath(); ctx.ellipse(4, -hMax * 0.22 * scH, 92, hMax * 0.30 * scH, 0, Math.PI, Math.PI * 2); ctx.fill();
+  const rng = makeRng(seed || 101);
+  // Varied chunky widths & jagged shoulder profiles (no uniform vertical needles!)
+  const defs = [
+    [-70, 0.30, -0.58, 28, 0], [68, 0.34, 0.54, 26, 0], [-48, 0.54, -0.34, 34, 0], [44, 0.48, 0.38, 30, 0],
+    [-28, 0.72, -0.18, 40, 1], [26, 0.64, 0.22, 34, 1], [-4, 0.96, 0.08, 44, 1], [14, 0.78, 0.14, 34, 1],
+    [-40, 0.38, -0.40, 28, 1], [36, 0.36, 0.42, 26, 1],
+  ];
+  for (const [ox, hm, tilt, wBase, front] of defs) {
+    const h = hMax * hm * scH * (0.88 + rng() * 0.22), w = wBase;
+    const shL = 0.52 + rng() * 0.18, shR = 0.44 + rng() * 0.22;
+    ctx.save(); ctx.translate(ox, 4); ctx.rotate(tilt); ctx.lineJoin = 'round';
+    ctx.fillStyle = front ? '#6b5e4f' : '#53493e'; ctx.strokeStyle = '#181411'; ctx.lineWidth = front ? 2.2 : 1.7;
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.54, 0); ctx.lineTo(-w * 0.40, -h * shL); ctx.lineTo(-w * 0.16, -h * (shL + 0.20));
+    ctx.lineTo(-w * 0.04, -h); ctx.lineTo(w * 0.22, -h * (shR + 0.22)); ctx.lineTo(w * 0.42, -h * shR); ctx.lineTo(w * 0.52, 0); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = front ? '#d9cab4' : '#b2a28b';
+    ctx.beginPath(); ctx.moveTo(-w * 0.48, -2); ctx.lineTo(-w * 0.36, -h * shL); ctx.lineTo(-w * 0.04, -h + 2); ctx.lineTo(0, -2); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(20,16,13,0.45)'; ctx.lineWidth = 1.1;
+    for (let yk = -h * 0.68; yk < -10; yk += 9) {
+      const rx = lerp(w * 0.02, w * 0.42, (yk + h) / h);
+      ctx.beginPath(); ctx.moveTo(w * 0.02, yk); ctx.lineTo(rx, yk + 5); ctx.stroke();
+    }
+    ctx.strokeStyle = '#181411'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(-w * 0.04, -h); ctx.lineTo(0, -2); ctx.stroke();
+    ctx.restore();
+  }
+  // Asymmetric sweeping gravel trails & irregular angular rock chips (ref_18!)
+  ctx.lineCap = 'round';
+  const arcs = [[-28, -10, -78, -hMax * 0.66, -110, -hMax * 0.30], [22, -12, 82, -hMax * 0.78, 124, -hMax * 0.14], [4, -18, 46, -hMax * 1.05, 92, -hMax * 0.64]];
+  for (const [x0, y0, cx, cy, x1, y1] of arcs) {
+    ctx.strokeStyle = 'rgba(138,118,92,0.68)'; ctx.lineWidth = 2.0;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(cx, cy * scH, x1, y1 * scH); ctx.stroke();
+    ctx.save(); ctx.translate(x1, y1 * scH); ctx.rotate(x1 * 0.04);
+    ctx.fillStyle = '#8b7d6b'; ctx.strokeStyle = '#181411'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(-6, -3); ctx.lineTo(2, -6); ctx.lineTo(7, -1); ctx.lineTo(4, 6); ctx.lineTo(-5, 4); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function drawEarthBurst(x, y, r, t, lava) {
+  // Dramatic spiky dusty starburst rock-shatter explosion (ref_16 right!)
+  const a = 1 - t, scB = 0.55 + easeOut(t) * 0.68;
+  ctx.save(); ctx.translate(x, y); ctx.scale(scB, scB); ctx.globalAlpha = a;
+  ctx.fillStyle = lava ? 'rgba(249,115,22,0.48)' : 'rgba(196,174,142,0.55)';
+  ctx.strokeStyle = lava ? '#1c1917' : '#2d261f'; ctx.lineWidth = 1.9;
+  const n = 14;
+  ctx.beginPath();
+  for (let i = 0; i < n * 2; i++) {
+    const ang = (i / (n * 2)) * Math.PI * 2;
+    const rad = i % 2 === 0 ? r * (0.85 + Math.sin(i * 2.7) * 0.35) : r * 0.28;
+    const px = Math.cos(ang) * rad, py = Math.sin(ang) * rad;
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  // Bold inner speed spikes
+  ctx.strokeStyle = lava ? '#fde047' : '#1b1714'; ctx.lineWidth = 2.2;
+  for (let i = 0; i < 8; i++) {
+    const ang = i * 0.785 + 0.2;
+    ctx.beginPath(); ctx.moveTo(Math.cos(ang) * r * 0.25, Math.sin(ang) * r * 0.25); ctx.lineTo(Math.cos(ang) * r * 1.18, Math.sin(ang) * r * 1.18); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawFireWheel(x, y, r, rot) {
+  // Organic jagged curling flame wheel spiraling around a bright blazing core (ref_11 left!)
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+  // Sweeping jagged curling tongues (varied lengths/angles — not a uniform pinwheel!)
+  const tongues = [
+    [0, 1.38, 0.55], [1.12, 1.05, 0.42], [2.22, 1.48, 0.52], [3.35, 1.12, 0.46],
+    [4.42, 1.32, 0.50], [5.38, 0.96, 0.38],
+  ];
+  for (let i = 0; i < tongues.length; i++) {
+    const [a0, reach, width] = tongues[i];
+    ctx.save(); ctx.rotate(a0);
+    ctx.fillStyle = i % 2 === 0 ? '#dc2626' : '#f97316'; ctx.strokeStyle = '#450a0a'; ctx.lineWidth = 1.7;
+    ctx.beginPath();
+    ctx.moveTo(r * 0.35, -r * width * 0.4);
+    ctx.quadraticCurveTo(r * reach * 0.72, -r * width * 0.92, r * reach, -r * 0.14);
+    ctx.quadraticCurveTo(r * reach * 0.74, r * 0.12, r * 0.42, r * width * 0.42);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+  // Layered yellow-white sun core
+  ctx.fillStyle = '#f97316'; ctx.strokeStyle = '#7f1d1d'; ctx.lineWidth = 1.8;
+  ctx.beginPath(); ctx.arc(0, 0, r * 0.62, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#facc15';
+  ctx.beginPath(); ctx.arc(0, 0, r * 0.42, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fef9c3';
+  ctx.beginPath(); ctx.arc(0, 0, r * 0.22, 0, Math.PI * 2); ctx.fill();
+  // Loose outer ink motion rings
+  ctx.strokeStyle = '#b91c1c'; ctx.lineWidth = 1.8; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.arc(0, 0, r * 1.28, 0.2, 1.45); ctx.stroke();
+  ctx.beginPath(); ctx.arc(0, 0, r * 1.22, 3.1, 4.35); ctx.stroke();
+  ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.arc(0, 0, r * 1.38, 1.85, 2.75); ctx.stroke();
+  ctx.restore();
+}
+
+function drawFireDome(x, rMax, t) {
+  // Massive spiked radial fire dome explosion with ground shock ring & outer arc (ref_11 right!)
+  const a = clamp((1 - t) * 1.45, 0, 1), r = rMax * (0.42 + easeOut(Math.min(1, t * 2.2)) * 0.65);
+  ctx.save(); ctx.translate(x, GROUND_Y); ctx.globalAlpha = a;
+  ctx.strokeStyle = '#b91c1c'; ctx.lineWidth = 4.2;
+  ctx.beginPath(); ctx.ellipse(0, -4, r * 1.18, 13, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 3.0;
+  ctx.beginPath(); ctx.arc(0, 0, r * 1.02, Math.PI, Math.PI * 2); ctx.stroke();
+  const drawLayer = (scL, fill, stroke, lw) => {
+    ctx.fillStyle = fill; ctx.strokeStyle = stroke; ctx.lineWidth = lw;
+    ctx.beginPath(); ctx.moveTo(-r * scL, 0);
+    const sp = 13;
+    for (let i = 0; i <= sp; i++) {
+      const ang = Math.PI + (i / sp) * Math.PI;
+      const pk = i % 2 === 1 ? 1.18 + Math.sin(i * 3.1) * 0.28 : 0.62;
+      ctx.lineTo(Math.cos(ang) * r * scL * pk, Math.sin(ang) * r * scL * pk);
+    }
+    ctx.closePath(); ctx.fill(); if (lw > 0) ctx.stroke();
+  };
+  drawLayer(0.95, '#dc2626', '#450a0a', 2.2);
+  drawLayer(0.76, '#f97316', '#7f1d1d', 1.4);
+  drawLayer(0.50, '#fde047', '#000', 0);
+  drawLayer(0.28, '#fef9c3', '#000', 0);
+  ctx.strokeStyle = '#450a0a'; ctx.lineWidth = 2.0; ctx.fillStyle = '#f97316';
+  for (let i = 0; i < 6; i++) {
+    const ang = Math.PI + 0.35 + (i / 5) * (Math.PI - 0.7);
+    const d0 = r * 0.75, d1 = r * (1.28 + (i % 2) * 0.22);
+    ctx.beginPath(); ctx.moveTo(Math.cos(ang) * d0 - 4, Math.sin(ang) * d0); ctx.lineTo(Math.cos(ang) * d1, Math.sin(ang) * d1); ctx.lineTo(Math.cos(ang) * d0 + 4, Math.sin(ang) * d0); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawFireJets(x, y, t) {
+  // Twin roaring undulating upward-arrowing fire pillars + licking ground flames (ref_07!)
+  const a = clamp((1 - t) * 1.6, 0, 1);
+  const h = Math.max(30, GROUND_Y - y + 18);
+  ctx.save(); ctx.globalAlpha = a;
+  ctx.fillStyle = 'rgba(28,25,23,0.42)';
+  ctx.beginPath(); ctx.ellipse(x, GROUND_Y, 96, 6, 0, 0, Math.PI * 2); ctx.fill();
+  for (const sd of [-1, 1]) {
+    const hx = x + sd * 20, bx = x + sd * 56;
+    const drawJet = (wScale, fill, stroke, lw) => {
+      ctx.fillStyle = fill; ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(bx - 38 * wScale, GROUND_Y);
+      const steps = 6;
+      for (let i = 1; i <= steps; i++) {
+        const f = i / steps;
+        const wob = Math.sin(S.time * 18 + f * 7 + sd * 2) * (6 * wScale) * Math.sin(f * Math.PI);
+        ctx.lineTo(lerp(bx - 34 * wScale, hx - 12 * wScale, f) + wob, lerp(GROUND_Y, y + 20, f));
+      }
+      ctx.lineTo(hx - 24 * wScale, y + 26); ctx.lineTo(hx, y - 5); ctx.lineTo(hx + 22 * wScale, y + 26);
+      ctx.lineTo(hx + 11 * wScale, y + 20);
+      for (let i = steps - 1; i >= 0; i--) {
+        const f = i / steps;
+        const wob = Math.cos(S.time * 16 + f * 8 - sd) * (6 * wScale) * Math.sin(f * Math.PI);
+        ctx.lineTo(lerp(bx + 38 * wScale, hx + 11 * wScale, f) + wob, lerp(GROUND_Y, y + 20, f));
+      }
+      ctx.closePath(); ctx.fill(); if (lw > 0) ctx.stroke();
+    };
+    drawJet(1.0, '#ea580c', '#450a0a', 2.4);
+    drawJet(0.68, '#facc15', '#9a3412', 1.2);
+    drawJet(0.36, '#fef08a', '#000', 0);
+  }
+  // Licking crackling ground tongues flanking the twin launch pillars (ref_07!)
+  for (let i = -3; i <= 3; i++) {
+    if (i === 0) continue;
+    const fx = x + i * 28, fh = 22 + Math.abs(Math.sin(S.time * 14 + i * 2.3)) * 28;
+    ctx.fillStyle = i % 2 === 0 ? '#f97316' : '#facc15'; ctx.strokeStyle = '#450a0a'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(fx - 9, GROUND_Y); ctx.quadraticCurveTo(fx - 3, GROUND_Y - fh * 0.65, fx + i * 2, GROUND_Y - fh); ctx.quadraticCurveTo(fx + 5, GROUND_Y - fh * 0.55, fx + 9, GROUND_Y); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawSkyFlare(x, t) {
+  const a = clamp((1 - t) * 1.4, 0, 1), h = 68 * Math.sin(Math.min(1, t * 2.1) * Math.PI * 0.85);
+  ctx.save(); ctx.translate(x, GROUND_Y); ctx.globalAlpha = a;
+  ctx.fillStyle = 'rgba(28,25,23,0.4)';
+  ctx.beginPath(); ctx.ellipse(0, 0, 48, 5, 0, 0, Math.PI * 2); ctx.fill();
+  const drawSpike = (scX, scY, fill, stroke, lw) => {
+    ctx.fillStyle = fill; ctx.strokeStyle = stroke; ctx.lineWidth = lw;
+    ctx.beginPath(); ctx.moveTo(-42 * scX, 0); ctx.lineTo(-30 * scX, -h * 0.72 * scY); ctx.lineTo(-14 * scX, -h * 0.34 * scY);
+    ctx.lineTo(-2 * scX, -h * scY); ctx.lineTo(14 * scX, -h * 0.38 * scY); ctx.lineTo(28 * scX, -h * 0.78 * scY); ctx.lineTo(42 * scX, 0); ctx.closePath();
+    ctx.fill(); if (lw > 0) ctx.stroke();
+  };
+  drawSpike(1.0, 1.0, '#dc2626', '#450a0a', 2.0);
+  drawSpike(0.75, 0.78, '#f97316', '#000', 0);
+  drawSpike(0.45, 0.52, '#fef08a', '#000', 0);
+  ctx.restore();
+}
+
+function drawWaterOrb(x, y, r, rot) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+  ctx.fillStyle = '#38bdf8'; ctx.strokeStyle = '#082f49'; ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  for (let i = 0; i < 16; i++) {
+    const ang = (i / 16) * Math.PI * 2;
+    const rr = r * (0.94 + Math.sin(ang * 3 + rot * 2) * 0.08);
+    if (i === 0) ctx.moveTo(Math.cos(ang) * rr, Math.sin(ang) * rr); else ctx.lineTo(Math.cos(ang) * rr, Math.sin(ang) * rr);
+  }
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 4; i++) {
+    ctx.strokeStyle = i % 2 === 0 ? '#0284c7' : '#0369a1'; ctx.lineWidth = 4.5 + (i % 2) * 2.5;
+    ctx.beginPath(); ctx.arc(0, 0, r * (0.34 + i * 0.16), i * 1.4, i * 1.4 + 2.4); ctx.stroke();
+  }
+  ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 3.6;
+  ctx.beginPath(); ctx.arc(0, 0, r * 0.62, -2.5, -1.2); ctx.stroke();
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.2;
+  ctx.beginPath(); ctx.arc(0, 0, r * 0.78, -2.1, -1.4); ctx.stroke();
+  for (let i = 0; i < 3; i++) {
+    const ang = i * 2.1 + 0.6, dx = Math.cos(ang) * (r + 10), dy = Math.sin(ang) * (r + 10);
+    ctx.fillStyle = '#38bdf8'; ctx.strokeStyle = '#082f49'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.ellipse(dx, dy, 6, 3.2, ang + 1.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawWaterArch(x, dir, span, h) {
+  ctx.save(); ctx.translate(x, GROUND_Y); ctx.scale(dir, 1); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  ctx.fillStyle = '#38bdf8'; ctx.strokeStyle = '#082f49'; ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(0, -10);
+  ctx.quadraticCurveTo(span * 0.25, -h * 1.25, span * 0.85, -h * 0.72);
+  ctx.quadraticCurveTo(span * 1.05, -h * 0.36, span * 0.76, -8);
+  ctx.quadraticCurveTo(span * 0.62, -h * 0.56, span * 0.42, -h * 0.56);
+  ctx.quadraticCurveTo(span * 0.24, -h * 0.35, span * 0.08, 0);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 5.5;
+  ctx.beginPath(); ctx.moveTo(span * 0.14, -h * 0.48); ctx.quadraticCurveTo(span * 0.48, -h * 0.92, span * 0.8, -h * 0.54); ctx.stroke();
+  ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 3.2;
+  ctx.beginPath(); ctx.moveTo(span * 0.2, -h * 0.64); ctx.quadraticCurveTo(span * 0.5, -h * 1.0, span * 0.76, -h * 0.64); ctx.stroke();
+  const drops = [[span * 0.12, -h * 0.92, 16, 4.5, -0.5], [span * 0.95, -h * 0.88, 13, 4, 0.3], [span * 1.04, -h * 0.28, 10, 4, 1.1]];
+  ctx.fillStyle = '#38bdf8'; ctx.strokeStyle = '#082f49'; ctx.lineWidth = 1.8;
+  for (const [dx, dy, rx, ry, ang] of drops) {
+    ctx.beginPath(); ctx.ellipse(dx, dy, rx, ry, ang, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawLavaMeteor(x, y, r, rot, withOrbits) {
+  // Heavy cracked dark-charcoal basalt sphere + angular dripping mini basalt chunks (ref_24!)
+  ctx.save(); ctx.translate(x, y);
+  ctx.fillStyle = '#ea580c'; ctx.strokeStyle = '#141110'; ctx.lineWidth = 1.9;
+  for (let i = -3; i <= 3; i++) {
+    const dx = i * r * 0.26, len = r * (0.65 + Math.abs(Math.sin(i * 2.1 + S.time * 5)) * 0.75);
+    ctx.beginPath(); ctx.moveTo(dx - 5, r * 0.45); ctx.quadraticCurveTo(dx + 2, r * 0.45 + len * 0.65, dx, r * 0.45 + len); ctx.quadraticCurveTo(dx - 4, r * 0.45 + len * 0.7, dx + 5, r * 0.45); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  ctx.save(); ctx.rotate(rot);
+  ctx.fillStyle = '#f97316'; ctx.strokeStyle = '#110e0d'; ctx.lineWidth = 2.6;
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#291e1a'; ctx.strokeStyle = '#0f0c0b'; ctx.lineWidth = 1.8;
+  const plates = [[-0.45, -0.42, 0.42], [0.22, -0.48, 0.36], [-0.52, 0.16, 0.38], [0.06, 0.08, 0.34], [0.5, 0.14, 0.32], [-0.18, 0.56, 0.35], [0.32, 0.52, 0.26]];
+  for (const [px, py, pr] of plates) {
+    ctx.beginPath();
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * Math.PI * 2 + px * 3, rr = r * pr * (0.82 + Math.sin(k * 2.5) * 0.2);
+      if (k === 0) ctx.moveTo(px * r + Math.cos(a) * rr, py * r + Math.sin(a) * rr); else ctx.lineTo(px * r + Math.cos(a) * rr, py * r + Math.sin(a) * rr);
+    }
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  ctx.strokeStyle = '#fde047'; ctx.lineWidth = 1.8;
+  ctx.beginPath(); ctx.moveTo(-r * 0.25, -r * 0.28); ctx.lineTo(r * 0.24, -r * 0.16); ctx.moveTo(-r * 0.15, r * 0.28); ctx.lineTo(r * 0.32, r * 0.36); ctx.stroke();
+  ctx.restore();
+  // Irregular angular molten rock chunks with twin drips (no lollipop stop-signs!)
+  if (withOrbits) {
+    for (let i = 0; i < 4; i++) {
+      const ang = S.time * 2.2 + i * 1.57;
+      const ox = Math.cos(ang) * (r + 44), oy = Math.sin(ang) * 18 + (i % 2 === 0 ? -14 : 26);
+      ctx.fillStyle = '#ea580c'; ctx.strokeStyle = '#110e0d'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(ox - 7, oy + 4); ctx.lineTo(ox - 4, oy + 20); ctx.lineTo(ox - 1, oy + 6); ctx.lineTo(ox + 3, oy + 25); ctx.lineTo(ox + 7, oy + 4); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#291e1a';
+      ctx.beginPath(); ctx.moveTo(ox - 11, oy - 2); ctx.lineTo(ox - 5, oy - 10); ctx.lineTo(ox + 6, oy - 8); ctx.lineTo(ox + 12, oy); ctx.lineTo(ox + 6, oy + 8); ctx.lineTo(ox - 8, oy + 7); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#f97316'; ctx.lineWidth = 2.0;
+      ctx.beginPath(); ctx.moveTo(ox - 6, oy - 1); ctx.lineTo(ox, oy + 2); ctx.lineTo(ox + 8, oy - 3); ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+function drawLavaWaveFist(x, dir, hMax, t) {
+  // Dramatic surging cresting magma wave crowned by a sculpted dark-crust Lava Fist (ref_20!)
+  const scH = Math.min(1, t * 4.5) * (t > 0.72 ? (1 - t) / 0.28 : 1);
+  const h = hMax * scH;
+  ctx.save(); ctx.translate(x, GROUND_Y); ctx.scale(dir, 1); ctx.lineJoin = 'round';
+  ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 3.2;
+  ctx.beginPath(); ctx.moveTo(-78, 0); ctx.lineTo(74, 0); ctx.stroke();
+  // Broad flaring roaring magma wave curving forward overhead
+  ctx.fillStyle = '#ea580c'; ctx.strokeStyle = '#1b1412'; ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(-64, 0); ctx.quadraticCurveTo(-52, -h * 0.65, -24, -h * 0.96);
+  ctx.quadraticCurveTo(18, -h * 1.18, 52, -h * 0.84);
+  ctx.quadraticCurveTo(12, -h * 0.62, 26, -h * 0.28);
+  ctx.quadraticCurveTo(32, -h * 0.1, 46, 0);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  // Bright yellow-gold molten veins surging up inside wave
+  ctx.strokeStyle = '#fde047'; ctx.lineWidth = 4.5; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-28, -6); ctx.quadraticCurveTo(-24, -h * 0.58, 12, -h * 0.90); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(4, -6); ctx.quadraticCurveTo(-6, -h * 0.42, 28, -h * 0.74); ctx.stroke();
+  // Sculpted angular dark-charcoal crust plates riding the wave crest
+  ctx.fillStyle = '#291e1a'; ctx.strokeStyle = '#0f0c0b'; ctx.lineWidth = 1.9;
+  for (const [cx, cy, cr] of [[-38, -h * 0.34, 13], [-20, -h * 0.62, 15], [2, -h * 0.46, 12]]) {
+    ctx.beginPath(); ctx.moveTo(cx - cr, cy); ctx.lineTo(cx - cr * 0.4, cy - cr * 0.85); ctx.lineTo(cx + cr * 0.7, cy - cr * 0.5); ctx.lineTo(cx + cr, cy + cr * 0.4); ctx.lineTo(cx - cr * 0.3, cy + cr * 0.8); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  // Sculpted giant Lava Fist cresting forward using knuckle/thumb geometry!
+  ctx.save(); ctx.translate(36, -h * 0.82); ctx.rotate(0.24);
+  ctx.fillStyle = '#c2410c'; ctx.strokeStyle = '#141110'; ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.moveTo(-20, -18); ctx.lineTo(18, -22); ctx.lineTo(26, -8); ctx.lineTo(24, 12); ctx.lineTo(12, 20); ctx.lineTo(-18, 17); ctx.closePath(); ctx.fill(); ctx.stroke();
+  for (let i = 0; i < 4; i++) {
+    ctx.fillStyle = '#291e1a';
+    ctx.beginPath(); ctx.roundRect(6, -18 + i * 9.5, 19, 8.5, 3); ctx.fill(); ctx.stroke();
+  }
+  ctx.fillStyle = '#3b241d';
+  ctx.beginPath(); ctx.roundRect(-8, 4, 18, 10, 3.5); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.0;
+  ctx.beginPath(); ctx.moveTo(-16, -6); ctx.lineTo(10, -2); ctx.moveTo(-12, 9); ctx.lineTo(8, 11); ctx.stroke();
+  ctx.restore();
+  ctx.restore();
+}
+
+function drawAirTornado(x, h, fade) {
+  // Dense flaring spiral funnel tornado with diagonal sweeping wind blades (ref_29 & ref_32!)
+  ctx.save(); ctx.globalAlpha = fade; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.fillStyle = 'rgba(13,148,136,0.16)';
+  ctx.beginPath(); ctx.ellipse(x, GROUND_Y - 2, 92, 12, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#134e4a'; ctx.lineWidth = 2.0;
+  for (let i = 0; i < 4; i++) {
+    const a0 = S.time * 9 + i * 1.6;
+    ctx.beginPath(); ctx.ellipse(x, GROUND_Y - 2, 42 + i * 16, 6 + i * 2, 0, a0, a0 + 1.5); ctx.stroke();
+  }
+  const coils = 24;
+  for (let i = 0; i < coils; i++) {
+    const f = i / (coils - 1);
+    const ry = GROUND_Y - 10 - f * h;
+    const rw = 14 + Math.pow(f, 1.05) * 98;
+    const wob = Math.sin(S.time * 6 + f * 7) * (3 + f * 9);
+    const a0 = S.time * (13 - f * 3.5) + i * 0.65;
+    ctx.strokeStyle = i % 3 === 0 ? 'rgba(94,234,212,0.68)' : 'rgba(13,148,136,0.78)';
+    ctx.lineWidth = 7.0 + (1 - f) * 3.5;
+    ctx.beginPath(); ctx.ellipse(x + wob, ry, rw, 7 + f * 14, -0.06, a0, a0 + 3.4); ctx.stroke();
+    ctx.strokeStyle = '#0f3d39'; ctx.lineWidth = 1.9;
+    ctx.beginPath(); ctx.ellipse(x + wob, ry, rw + 2, 7.5 + f * 14, -0.06, a0 + 0.15, a0 + 3.15); ctx.stroke();
+  }
+  // Wide FLARING DIAGONAL outer suction blades (\ / cone angle matching ref_29 — NO straight parentheses!)
+  for (const sd of [-1, 1]) {
+    for (let k = 0; k < 2; k++) {
+      const ph = (S.time * 3.0 + k * 0.5 + (sd > 0 ? 0.25 : 0)) % 1;
+      ctx.strokeStyle = k === 0 ? '#0f766e' : '#0f3d39'; ctx.lineWidth = k === 0 ? 5.0 : 2.0;
+      ctx.beginPath();
+      ctx.moveTo(x + sd * (34 + k * 24 + ph * 12), GROUND_Y - 4);
+      ctx.quadraticCurveTo(x + sd * (78 + k * 28), GROUND_Y - h * 0.42, x + sd * (128 + k * 24 + ph * 18), GROUND_Y - h * (0.76 + k * 0.16));
+      ctx.stroke();
+    }
+  }
+  ctx.fillStyle = '#a8a29e'; ctx.strokeStyle = '#1c1917'; ctx.lineWidth = 1.2;
+  for (let i = 0; i < 6; i++) {
+    const f = ((i / 6) + S.time * 0.45) % 1;
+    const ang = S.time * 7 + i * 2.1;
+    const rx = x + Math.cos(ang) * (42 + f * 96), ry = GROUND_Y - 18 - f * h * 0.9;
+    ctx.beginPath(); ctx.rect(rx - 3, ry - 3, 6, 5); ctx.fill(); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawAirDome(x, r, fade) {
+  ctx.save(); ctx.globalAlpha = fade; ctx.lineCap = 'round';
+  for (let i = 0; i < 11; i++) {
+    const f = i / 10;
+    const ry = GROUND_Y - 8 - f * r * 1.15;
+    const rw = Math.max(12, Math.cos(f * Math.PI * 0.47) * r * 1.12);
+    const a0 = S.time * 10 + i * 0.9;
+    ctx.strokeStyle = i % 2 === 0 ? 'rgba(13,148,136,0.72)' : 'rgba(94,234,212,0.65)';
+    ctx.lineWidth = 7.0;
+    ctx.beginPath(); ctx.ellipse(x, ry, rw, 10 + (1 - f) * 7, 0, a0, a0 + 3.8); ctx.stroke();
+    ctx.strokeStyle = '#0f3d39'; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.ellipse(x, ry, rw + 2, 10.5 + (1 - f) * 7, 0, a0 + 0.1, a0 + 3.6); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawAirBeam(x, y, dir, len, r, t) {
+  // Twin glossy 3D perspective teal rings + tapered needle wind cone ribbons (ref_28!)
+  const a = clamp((1 - t) * 1.4, 0, 1);
+  ctx.save(); ctx.translate(x, y); ctx.scale(dir, 1); ctx.globalAlpha = a; ctx.lineCap = 'round';
+  for (let i = -3; i <= 3; i++) {
+    const y0 = i * r * 0.14, y1 = i * r * 0.36;
+    const col = i % 2 === 0 ? 'rgba(13,148,136,0.66)' : 'rgba(94,234,212,0.62)';
+    const w0 = i === 0 ? 7.5 : 5.0;
+    ctx.fillStyle = col;
+    ctx.beginPath(); ctx.moveTo(10, y0 - w0 * 0.5); ctx.quadraticCurveTo(len * 0.5, y1 * 0.7 - w0 * 0.3, len, y1); ctx.quadraticCurveTo(len * 0.5, y1 * 0.7 + w0 * 0.3, 10, y0 + w0 * 0.5); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#0f3d39'; ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.moveTo(14, y0 - w0 * 0.45); ctx.quadraticCurveTo(len * 0.48, y1 * 0.7 - 2, len * 0.92, y1); ctx.stroke();
+  }
+  for (const [ox, rr, rx] of [[8, r * 0.72, 12], [28, r * 1.05, 16]]) {
+    ctx.strokeStyle = '#0f3d39'; ctx.lineWidth = 10;
+    ctx.beginPath(); ctx.ellipse(ox, 0, rx, rr, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = '#2dd4bf'; ctx.lineWidth = 5.5;
+    ctx.beginPath(); ctx.ellipse(ox, 0, rx, rr, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = '#ccfbf1'; ctx.lineWidth = 2.0;
+    ctx.beginPath(); ctx.ellipse(ox, 0, rx, rr, 0, -1.2, 0.8); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawAirSphere(x, y, r, rot) {
+  // Swirling layered teal-and-black-ink Air Ball scooter (ref_33!)
+  ctx.save(); ctx.translate(x, y);
+  ctx.fillStyle = 'rgba(94,234,212,0.38)'; ctx.strokeStyle = '#0f3d39'; ctx.lineWidth = 2.2;
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 4; i++) {
+    ctx.strokeStyle = i % 2 === 0 ? '#0d9488' : '#0f3d39'; ctx.lineWidth = i % 2 === 0 ? 5 : 2;
+    ctx.beginPath(); ctx.arc(0, 0, r * (0.45 + i * 0.17), rot + i * 1.2, rot + i * 1.2 + 2.4); ctx.stroke();
+  }
+  // Whipping trailing wind ribbon
+  ctx.strokeStyle = '#0f766e'; ctx.lineWidth = 4.5;
+  ctx.beginPath(); ctx.arc(-6, -4, r + 10, rot + 0.5, rot + 2.2); ctx.stroke();
+  ctx.restore();
+}
+
 function render(dt) {
   const bg = ctx.createRadialGradient(vW * 0.5, vH * 0.42, vH * 0.1, vW * 0.5, vH * 0.5, Math.max(vW, vH) * 0.78);
   bg.addColorStop(0, '#ffffff'); bg.addColorStop(1, '#f3f2ee');
@@ -3275,9 +3855,9 @@ function render(dt) {
     ctx.fillRect(px, py, pl.w, pl.h); ctx.strokeRect(px, py, pl.w, pl.h);
     ctx.fillStyle = '#d6c8b6'; ctx.fillRect(px + 2, py + 2, pl.w - 4, 6);
   }
-  // Source rock (Shard Cannon loses geometric wedges exposing fresh limestone!) & Formation Breaker with dirt curtains
+  // Source rock (Shard Cannon loses geometric wedges exposing fresh limestone!) & suspended Giant Stone Fists (ref_16!)
   for (const sr of S.sources) {
-    drawDirtCurtain(sr.x, sr.y, sr.r || 30);
+    drawDirtCurtain(sr.x, sr.y, sr.r || 32);
     const lost = sr.chipsLeft !== undefined ? (3 - sr.chipsLeft) : 0;
     const scale = sr.chipsLeft !== undefined ? (0.72 + sr.chipsLeft * 0.095) : 1;
     ctx.save(); ctx.translate(sr.x, sr.y); ctx.scale(scale, scale);
@@ -3285,8 +3865,9 @@ function render(dt) {
     ctx.restore();
   }
   for (const st of S.stones) {
-    drawDirtCurtain(st.x, st.y, st.r || 18);
-    drawStone(st.x, st.y, st.poly, 0, '#8a7e72', '#d6c8b6', '#161412', 0, false);
+    drawDirtCurtain(st.x, st.y, st.r || 20);
+    if (st.isFist) drawRockFist(st.x, st.y, st.r, 0, st.dir || 1);
+    else drawStone(st.x, st.y, st.poly, 0, '#8a7e72', '#d6c8b6', '#161412', 0, false);
   }
 
   if (S.mode === 'training') S.bag.draw(ctx);
@@ -3294,99 +3875,103 @@ function render(dt) {
   if (S.opp) S.opp.draw(ctx);
   S.player.draw(ctx);
 
-  // Solid/stable geometry projectiles (rigid stones with dust speed streaks, ice spears, crusted lava boulders, Skyfall fire spears!)
+  // Active live-action photo-matched bending overlays synced tightly to each fighter's real pose/charge!
+  const fighters = [S.player]; if (S.opp) fighters.push(S.opp); for (const e of S.enemies) if (!e.dead) fighters.push(e);
+  for (const f of fighters) {
+    const a = f.action; if (!a) continue;
+    const ch = a.def.max ? clamp(a.charge / a.def.max, 0.2, 1) : 0.6;
+    if (a.id === 'fire_blast' && (a.stage === 'init' || a.stage === 'control')) {
+      drawFireWheel(f.j.fh.x + f.facing * 28, f.j.fh.y - 10, 26 + ch * 18, S.time * 12);
+    } else if (a.id === 'w_shot' && (a.stage === 'init' || a.stage === 'control')) {
+      drawWaterOrb(f.j.fh.x, f.j.fh.y - (28 + ch * 22), 26 + ch * 24, S.time * 4.5);
+    } else if (a.id === 'v_boulder' && (a.stage === 'init' || a.stage === 'control')) {
+      drawLavaMeteor(f.x, f.y - 170, 28 + ch * 18, S.time * 1.4, true);
+    } else if (a.id === 'w_wave' && a.stage === 'control' && a.frontDist > 12) {
+      drawWaterArch(f.x + f.facing * 12, f.facing, Math.min(260, a.frontDist), 118);
+    } else if (a.id === 'a_vortex' && a.stage === 'control') {
+      drawAirDome(f.x + f.facing * (70 + Math.min(180, a.frontDist * 0.6)), 78, 0.92);
+    } else if (a.id === 'a_blast' && (a.stage === 'init' || a.stage === 'control')) {
+      drawAirSphere(f.x, f.y - 68, 42 + ch * 14, S.time * 10);
+    } else if (a.id === 'a_sphere' && (a.stage === 'init' || a.stage === 'control')) {
+      drawAirSphere(f.x, f.y + 4, 34, S.time * 16);
+    }
+  }
+
+  // Solid/stable geometry projectiles (sculpted Giant Stone Fists with dusty speed beams, ice spears, dripping lava meteors, Skyfall spears!)
   for (const p of S.projs) {
     if (p.kind === 'stone') {
-      // Crisp horizontal dust/motion speed streaks trailing punched boulders (ref_16–17)
       const spd = Math.hypot(p.vx, p.vy) || 1, ux = p.vx / spd, uy = p.vy / spd;
-      ctx.save(); ctx.strokeStyle = 'rgba(120,104,88,0.58)'; ctx.lineCap = 'round';
-      for (let k = -1; k <= 1; k++) {
-        const ox = -uy * k * p.r * 0.55, oy = ux * k * p.r * 0.55;
-        ctx.lineWidth = k === 0 ? 2.4 : 1.5;
-        ctx.beginPath(); ctx.moveTo(p.x + ox, p.y + oy); ctx.lineTo(p.x + ox - ux * (28 + Math.abs(k) * 14), p.y + oy - uy * (28 + Math.abs(k) * 14)); ctx.stroke();
+      ctx.save(); ctx.strokeStyle = p.isFist ? 'rgba(138,118,92,0.72)' : 'rgba(120,104,88,0.58)'; ctx.lineCap = 'round';
+      for (let k = -2; k <= 2; k++) {
+        const ox = -uy * k * p.r * 0.34, oy = ux * k * p.r * 0.34;
+        ctx.lineWidth = k === 0 ? (p.isFist ? 4.5 : 2.6) : 1.7;
+        ctx.beginPath(); ctx.moveTo(p.x + ox, p.y + oy); ctx.lineTo(p.x + ox - ux * (p.isFist ? 74 : 32 + Math.abs(k) * 14), p.y + oy - uy * (p.isFist ? 74 : 32 + Math.abs(k) * 14)); ctx.stroke();
       }
       ctx.restore();
-      drawStone(p.x, p.y, p.poly, p.rot, '#78716c', '#d6c8b6', '#161412');
+      if (p.isFist) drawRockFist(p.x, p.y, p.r, 0, p.dir || Math.sign(p.vx || 1));
+      else drawStone(p.x, p.y, p.poly, p.rot, '#78716c', '#d6c8b6', '#161412');
     } else if (p.kind === 'ice_spear') {
       ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(Math.atan2(p.vy, p.vx));
-      ctx.fillStyle = '#e0f2fe'; ctx.strokeStyle = '#0369a1'; ctx.lineWidth = 2.0;
-      ctx.beginPath(); ctx.moveTo(36, 0); ctx.lineTo(-6, -10); ctx.lineTo(-28, 0); ctx.lineTo(-6, 10); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#e0f2fe'; ctx.strokeStyle = '#0369a1'; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(38, 0); ctx.lineTo(-6, -11); ctx.lineTo(-30, 0); ctx.lineTo(-6, 11); ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#ffffff';
       ctx.beginPath(); ctx.moveTo(32, 0); ctx.lineTo(-4, -7); ctx.lineTo(-20, 0); ctx.closePath(); ctx.fill();
       ctx.restore();
     } else if (p.kind === 'lava_boulder') {
-      drawStone(p.x, p.y, p.poly, p.rot, '#292524', '#f97316', '#141110', 0, true);
+      drawLavaMeteor(p.x, p.y, p.r, p.rot, false);
     } else if (p.kind === 'sky_burst') {
-      // Sleek blazing streaked meteor spear matching ref_10!
+      // Crisp black-ink-outlined meteor spear matching ref_10!
       const ang = Math.atan2(p.vy, p.vx);
       ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(ang);
-      ctx.fillStyle = '#b91c1c';
-      ctx.beginPath(); ctx.moveTo(22, 0); ctx.lineTo(-8, -9); ctx.lineTo(-46, 0); ctx.lineTo(-8, 9); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#b91c1c'; ctx.strokeStyle = '#450a0a'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(24, 0); ctx.lineTo(-8, -9); ctx.lineTo(-48, 0); ctx.lineTo(-8, 9); ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#f97316';
-      ctx.beginPath(); ctx.moveTo(19, 0); ctx.lineTo(-6, -6); ctx.lineTo(-34, 0); ctx.lineTo(-6, 6); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(20, 0); ctx.lineTo(-6, -6); ctx.lineTo(-34, 0); ctx.lineTo(-6, 6); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#fef08a';
       ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-4, -3); ctx.lineTo(-18, 0); ctx.lineTo(-4, 3); ctx.closePath(); ctx.fill();
       ctx.restore();
     }
   }
 
-  // Earth jagged erupting spikes (ref_15/18/19), faceted Ice Ridge & Shatter, and crisp teal-gray swirling Air Tornado (ref_29–32)!
-  ctx.save(); ctx.beginPath(); ctx.rect(-300, -100, WORLD_W + 600, GROUND_Y + 100); ctx.clip();
+  // World-space sculptural ink-and-marker bending effects!
+  ctx.save(); ctx.beginPath(); ctx.rect(-300, -260, WORLD_W + 600, GROUND_Y + 260); ctx.clip();
   for (const e of S.effects) {
     const t = e.life / e.max;
     if (e.kind === 'earth_pillar') {
       const scH = Math.min(1, t * 5.2) * (t > 0.7 ? (1 - t) / 0.3 : 1);
-      const spikes = [[-36, 0.56, -0.28], [-16, 0.86, -0.10], [0, 1.0, 0.04], [18, 0.78, 0.16], [34, 0.52, 0.30]];
-      for (const [ox, hm, tilt] of spikes) {
-        const h = e.h * hm * scH, w = 17 + hm * 9;
-        ctx.save(); ctx.translate(e.x + ox, GROUND_Y); ctx.rotate(tilt);
-        ctx.fillStyle = '#78716c'; ctx.strokeStyle = '#161412'; ctx.lineWidth = 2.0;
-        ctx.beginPath(); ctx.moveTo(-w * 0.5, 4); ctx.lineTo(-w * 0.2, -h * 0.75); ctx.lineTo(0, -h); ctx.lineTo(w * 0.28, -h * 0.65); ctx.lineTo(w * 0.5, 4); ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#d6c8b6';
-        ctx.beginPath(); ctx.moveTo(-w * 0.4, 2); ctx.lineTo(-w * 0.16, -h * 0.72); ctx.lineTo(0, -h); ctx.lineTo(0, 2); ctx.closePath(); ctx.fill();
-        ctx.restore();
-      }
+      drawEarthSpikes(e.x, GROUND_Y, e.h, scH, Math.round(e.x));
+    } else if (e.kind === 'earth_burst') {
+      drawEarthBurst(e.x, e.y, e.r, t, !!e.lava);
+    } else if (e.kind === 'fire_dome') {
+      drawFireDome(e.x, e.r, t);
+    } else if (e.kind === 'fire_jets') {
+      drawFireJets(e.x, e.y, t);
+    } else if (e.kind === 'sky_flare') {
+      drawSkyFlare(e.x, t);
+    } else if (e.kind === 'lava_fist') {
+      drawLavaWaveFist(e.x, e.dir, e.h, t);
+    } else if (e.kind === 'air_beam') {
+      drawAirBeam(e.x, e.y, e.dir, e.len, e.r, t);
     } else if (e.kind === 'ice_ridge') {
       for (let k = 0; k < 5; k++) {
         const st = t * 5 - k * 0.55; if (st <= 0) continue;
-        const h = (62 + (k % 2) * 32) * Math.min(1, st * 2) * (t > 0.72 ? (1 - t) / 0.28 : 1);
+        const h = (68 + (k % 2) * 34) * Math.min(1, st * 2) * (t > 0.72 ? (1 - t) / 0.28 : 1);
         const rx = e.x + e.dir * k * 66;
-        ctx.fillStyle = '#bae6fd'; ctx.strokeStyle = '#0369a1'; ctx.lineWidth = 1.9;
-        ctx.beginPath(); ctx.moveTo(rx - 22, GROUND_Y); ctx.lineTo(rx - 6, GROUND_Y - h * 0.78); ctx.lineTo(rx, GROUND_Y - h); ctx.lineTo(rx + 18, GROUND_Y); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#bae6fd'; ctx.strokeStyle = '#082f49'; ctx.lineWidth = 2.1;
+        ctx.beginPath(); ctx.moveTo(rx - 24, GROUND_Y); ctx.lineTo(rx - 6, GROUND_Y - h * 0.78); ctx.lineTo(rx, GROUND_Y - h); ctx.lineTo(rx + 20, GROUND_Y); ctx.closePath(); ctx.fill(); ctx.stroke();
         ctx.fillStyle = '#f0f9ff';
-        ctx.beginPath(); ctx.moveTo(rx - 18, GROUND_Y); ctx.lineTo(rx - 5, GROUND_Y - h * 0.76); ctx.lineTo(rx, GROUND_Y - h); ctx.lineTo(rx, GROUND_Y); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(rx - 20, GROUND_Y); ctx.lineTo(rx - 5, GROUND_Y - h * 0.76); ctx.lineTo(rx, GROUND_Y - h); ctx.lineTo(rx, GROUND_Y); ctx.closePath(); ctx.fill();
       }
     } else if (e.kind === 'ice_shatter') {
       for (const sd of [-1, 1]) {
         const sx = e.x + sd * (e.gap + 14);
-        ctx.fillStyle = '#bae6fd'; ctx.strokeStyle = '#0369a1'; ctx.lineWidth = 2.0;
-        ctx.beginPath(); ctx.moveTo(sx - 24, GROUND_Y); ctx.lineTo(sx - sd * 8, GROUND_Y - 82); ctx.lineTo(sx, GROUND_Y - 118); ctx.lineTo(sx + 20, GROUND_Y); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#bae6fd'; ctx.strokeStyle = '#082f49'; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.moveTo(sx - 26, GROUND_Y); ctx.lineTo(sx - sd * 8, GROUND_Y - 84); ctx.lineTo(sx, GROUND_Y - 124); ctx.lineTo(sx + 22, GROUND_Y); ctx.closePath(); ctx.fill(); ctx.stroke();
         ctx.fillStyle = '#f0f9ff';
-        ctx.beginPath(); ctx.moveTo(sx - 18, GROUND_Y); ctx.lineTo(sx, GROUND_Y - 118); ctx.lineTo(sx, GROUND_Y); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(sx - 20, GROUND_Y); ctx.lineTo(sx, GROUND_Y - 124); ctx.lineTo(sx, GROUND_Y); ctx.closePath(); ctx.fill();
       }
     } else if (e.kind === 'tornado') {
-      // Airy swirling tapered teal-gray wind ribbons around open transparent white space (ref_29–32!)
-      const fade = Math.min(1, (1 - t) * 2.2);
-      ctx.save(); ctx.globalAlpha = fade; ctx.lineCap = 'round';
-      for (let i = 0; i < 11; i++) {
-        const f = ((i / 11) + S.time * 0.85) % 1;
-        const ry = GROUND_Y - 8 - f * e.h * 0.92;
-        const rw = 16 + Math.pow(f, 0.82) * 74;
-        const a0 = S.time * (11 - f * 3) + i * 1.9;
-        const al = Math.sin(f * Math.PI) * 0.82;
-        ctx.strokeStyle = i % 2 === 0 ? `rgba(15,118,110,${al.toFixed(3)})` : `rgba(45,212,191,${(al * 0.85).toFixed(3)})`;
-        ctx.lineWidth = 2.0 + (1 - f) * 2.4;
-        ctx.beginPath(); ctx.ellipse(e.x, ry, rw, 7 + f * 12, Math.sin(S.time * 4 + i) * 0.08, a0, a0 + 1.55); ctx.stroke();
-      }
-      // Sweeping ground dust flicks at vortex base
-      ctx.strokeStyle = 'rgba(15,118,110,0.65)'; ctx.lineWidth = 2.0;
-      for (const sd of [-1, 1]) {
-        const ph = (S.time * 5 + (sd > 0 ? 1.5 : 0)) % 1;
-        ctx.beginPath(); ctx.moveTo(e.x + sd * (14 + ph * 34), GROUND_Y - 2);
-        ctx.quadraticCurveTo(e.x + sd * (42 + ph * 26), GROUND_Y - 12 - ph * 16, e.x + sd * (68 + ph * 18), GROUND_Y - 26 - ph * 22);
-        ctx.stroke();
-      }
-      ctx.restore();
+      drawAirTornado(e.x, e.h, Math.min(1, (1 - t) * 2.2));
     }
   }
   ctx.restore();
