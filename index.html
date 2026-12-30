@@ -630,33 +630,39 @@ class VFX {
   }
 
   flame(x, y, vx, vy, size, life, heat) {
-    if (this.flames.length > 360) this.flames.shift();
+    if (this.flames.length > 320) this.flames.shift();
     this.flames.push({
-      x, y, vx, vy, size: size || 12, life: 0, maxLife: life || rand(0.32, 0.56),
+      x, y, vx, vy, size: size || 12, life: 0, maxLife: life || rand(0.28, 0.50),
       heat: heat !== undefined ? heat : 1.0, seed: Math.random() * 100,
       hist: [{ x, y }],
     });
   }
   puff(x, y, vx, vy, r0, r1, life, kind) {
-    if (this.smoke.length > 140) this.smoke.shift();
+    if (this.smoke.length > 130) this.smoke.shift();
     this.smoke.push({ x, y, vx, vy, r0, r1, life: 0, maxLife: life || 0.65, kind: kind || 'smoke', seed: Math.random() * 100 });
   }
   spark(x, y, vx, vy, len, col, life) {
     if (this.sparks.length > 180) this.sparks.shift();
-    this.sparks.push({ x, y, vx, vy, len: len || 9, col: col || '#fde047', life: 0, maxLife: life || rand(0.22, 0.48), grav: col === '#6366f1' || col === '#a5b4fc' ? 0 : 280 });
+    this.sparks.push({ x, y, vx, vy, len: len || 9, col: col || '#fde047', life: 0, maxLife: life || rand(0.22, 0.48), grav: col === '#6366f1' || col === '#a5b4fc' ? 0 : 280, star: false });
+  }
+  glint(x, y, r, col, life) {
+    if (this.sparks.length > 180) this.sparks.shift();
+    this.sparks.push({ x, y, vx: rand(-22, 22), vy: rand(-45, 10), len: r || 10, col: col || '#f97316', life: 0, maxLife: life || 0.28, grav: 0, star: true });
   }
   water(x, y, vx, vy, r, life, freeze) {
-    if (this.liquid.length > 260) this.liquid.shift();
+    if (this.liquid.length > 240) this.liquid.shift();
     this.liquid.push({
-      x, y, px: x, py: y, vx, vy, r: r || rand(5, 9), life: 0, maxLife: life || rand(0.95, 1.85),
+      x, y, px: x, py: y, vx, vy, r: r || rand(5, 9), life: 0, maxLife: life || rand(0.85, 1.65),
       freeze: freeze || 0, freezing: false, pooled: false, rot: rand(0, 6.28), vr: rand(-4, 4),
+      hist: [{ x, y }],
     });
   }
   magma(x, y, vx, vy, r, life) {
-    if (this.lava.length > 150) this.lava.shift();
+    if (this.lava.length > 140) this.lava.shift();
     this.lava.push({
       x, y, vx, vy, r: r || rand(7, 13), life: 0, maxLife: life || rand(1.6, 2.8),
-      temp: 1.0, crustAng: rand(0, Math.PI * 2), crustFrac: rand(0.25, 0.55),
+      temp: 1.0, crustAng: rand(0, Math.PI * 2), crustFrac: rand(0.32, 0.62), seed: rand(0, 100),
+      hist: [{ x, y }],
     });
   }
   piece(x, y, vx, vy, poly, col, edgeCol, life, meltable) {
@@ -668,10 +674,10 @@ class VFX {
   }
   airPuff(x, y, vx, vy, life) {
     if (this.airPts.length > 160) this.airPts.shift();
-    this.airPts.push({ x, y, px: x, py: y, vx: vx || 0, vy: vy || 0, r: rand(1.5, 3.2), life: 0, maxLife: life || rand(0.45, 0.85) });
+    this.airPts.push({ x, y, px: x, py: y, vx: vx || 0, vy: vy || 0, r: rand(2.2, 4.4), life: 0, maxLife: life || rand(0.45, 0.85), hist: [{ x, y }] });
   }
   accent(x, y, r0, r1, rxScale, ryScale, life, col, broken) {
-    this.accents.push({ x, y, r0, r1, rxScale: rxScale || 1, ryScale: ryScale || 1, life: 0, maxLife: life || 0.22, col: col || 'rgba(71,85,105,0.42)', broken: !!broken });
+    this.accents.push({ x, y, r0, r1, rxScale: rxScale || 1, ryScale: ryScale || 1, life: 0, maxLife: life || 0.24, col: col || 'rgba(15,118,110,0.58)', broken: !!broken });
   }
   puddle(x, w, kind, life) {
     if (this.puddles.length > 16) this.puddles.shift();
@@ -742,7 +748,7 @@ class VFX {
       }
       if (f.y > GROUND_Y - 2) { f.y = GROUND_Y - 2; f.vy = -Math.abs(f.vy) * 0.16; }
       f.hist.push({ x: f.x, y: f.y });
-      if (f.hist.length > 6) f.hist.shift();
+      if (f.hist.length > 10) f.hist.shift();
     }
 
     // 2. Smoke / Steam / Dust
@@ -772,7 +778,7 @@ class VFX {
     for (let i = 0; i < L.length; i++) {
       const a = L[i];
       if (a.freeze >= 0.92) continue;
-      // Bounded pairwise interaction (fast for <=260 particles)
+      // Bounded pairwise interaction (fast for <=240 particles)
       for (let j = i + 1; j < L.length; j++) {
         const b = L[j];
         if (b.freeze >= 0.92) continue;
@@ -820,6 +826,7 @@ class VFX {
           w.x = w.px < b.x + b.w * 0.5 ? b.x - 2 : b.x + b.w + 2;
         }
       }
+      if (w.hist) { w.hist.push({ x: w.x, y: w.y }); if (w.hist.length > 7) w.hist.shift(); }
       // Steam when splashing into flames
       if (w.freeze < 0.3 && this.flames.length > 0 && Math.random() < 0.05) {
         const fl = this.flames[Math.floor(Math.random() * this.flames.length)];
@@ -841,6 +848,7 @@ class VFX {
       const visc = lerp(0.99, 0.88, 1 - l.temp);
       l.vx *= Math.pow(visc, dt * 60);
       l.x += l.vx * dt; l.y += l.vy * dt;
+      l.crustAng += clamp(l.vx * 0.008, -2.5, 2.5) * dt;
       if (l.y > GROUND_Y - l.r * 0.38) {
         l.y = GROUND_Y - l.r * 0.38;
         l.vy = Math.abs(l.vy) > 120 ? -Math.abs(l.vy) * 0.12 : 0;
@@ -851,6 +859,8 @@ class VFX {
         const o = LV[i - 1], dx = o.x - l.x, dy = o.y - l.y, d = Math.hypot(dx, dy);
         if (d > 2 && d < l.r * 2.2) { l.vx += (dx / d) * 30 * dt; o.vx -= (dx / d) * 30 * dt; }
       }
+      if (l.hist) { l.hist.push({ x: l.x, y: l.y }); if (l.hist.length > 5) l.hist.shift(); }
+      if (Math.random() < 0.025 && l.temp > 0.3) this.puff(l.x + rand(-4, 4), l.y - l.r * 0.6, rand(-14, 14), -rand(45, 95), 4, 12, 0.55, 'smoke');
     }
 
     // 6. Rigid parent-derived debris (Earth rocks / Ice shards melting back to water!)
@@ -879,6 +889,7 @@ class VFX {
       p.vy = expL(p.vy, fv.v, 6, dt);
       p.x += p.vx * dt; p.y += p.vy * dt;
       if (p.y > GROUND_Y - 2) { p.y = GROUND_Y - 2; p.vy = -Math.abs(p.vy) * 0.3; }
+      if (p.hist) { p.hist.push({ x: p.x, y: p.y }); if (p.hist.length > 6) p.hist.shift(); }
     }
 
     for (const arr of [this.accents, this.puddles, this.cracks, this.bolts]) {
@@ -892,11 +903,13 @@ class VFX {
 
   drawBack(ctx) {
     for (const c of this.cracks) {
-      ctx.save(); ctx.globalAlpha = (1 - c.life / c.maxLife) * 0.85;
-      ctx.strokeStyle = c.col; ctx.lineWidth = 2; ctx.lineCap = 'round';
+      ctx.save(); ctx.globalAlpha = (1 - c.life / c.maxLife) * 0.9;
+      ctx.strokeStyle = c.col; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(c.x - c.w * 0.5, GROUND_Y); ctx.lineTo(c.x - c.w * 0.16, GROUND_Y + 1.2);
-      ctx.lineTo(c.x + c.w * 0.12, GROUND_Y - 0.8); ctx.lineTo(c.x + c.w * 0.5, GROUND_Y + 1);
+      ctx.moveTo(c.x - c.w * 0.5, GROUND_Y); ctx.lineTo(c.x - c.w * 0.16, GROUND_Y + 2.2);
+      ctx.lineTo(c.x + c.w * 0.12, GROUND_Y - 1.4); ctx.lineTo(c.x + c.w * 0.5, GROUND_Y + 1.8);
+      ctx.moveTo(c.x - c.w * 0.18, GROUND_Y + 0.5); ctx.lineTo(c.x - c.w * 0.28, GROUND_Y + 6.5);
+      ctx.moveTo(c.x + c.w * 0.15, GROUND_Y + 0.5); ctx.lineTo(c.x + c.w * 0.24, GROUND_Y + 7);
       ctx.stroke(); ctx.restore();
     }
 
@@ -907,368 +920,304 @@ class VFX {
       const hw = pd.w * 0.5 * (0.85 + Math.min(1, lr * 3) * 0.15);
       ctx.save(); ctx.globalAlpha = a;
       if (pd.kind === 'water') {
-        const wg = ctx.createLinearGradient(pd.x, GROUND_Y - 6, pd.x, GROUND_Y);
-        wg.addColorStop(0, 'rgba(56,189,248,0)');
-        wg.addColorStop(0.5, 'rgba(14,165,233,0.34)');
-        wg.addColorStop(1, 'rgba(12,74,110,0.52)');
-        ctx.fillStyle = wg;
+        // Ink-edged cerulean/turquoise swirling pool (ref_25)
+        ctx.fillStyle = '#0284c7'; ctx.strokeStyle = '#0c4a6e'; ctx.lineWidth = 1.8;
         ctx.beginPath(); ctx.moveTo(pd.x - hw, GROUND_Y);
-        ctx.quadraticCurveTo(pd.x - hw * 0.35, GROUND_Y - 6, pd.x, GROUND_Y - 4);
-        ctx.quadraticCurveTo(pd.x + hw * 0.4, GROUND_Y - 6.5, pd.x + hw, GROUND_Y);
-        ctx.closePath(); ctx.fill();
-        ctx.strokeStyle = 'rgba(207,250,254,0.7)'; ctx.lineWidth = 1.1;
-        ctx.beginPath(); ctx.moveTo(pd.x - hw * 0.4, GROUND_Y - 2.3); ctx.lineTo(pd.x + hw * 0.2, GROUND_Y - 2.3); ctx.stroke();
+        ctx.quadraticCurveTo(pd.x - hw * 0.52, GROUND_Y - 9, pd.x - hw * 0.08, GROUND_Y - 5);
+        ctx.quadraticCurveTo(pd.x + hw * 0.42, GROUND_Y - 10, pd.x + hw, GROUND_Y);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 1.8; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(pd.x - hw * 0.48, GROUND_Y - 3.6); ctx.quadraticCurveTo(pd.x - hw * 0.1, GROUND_Y - 6.5, pd.x + hw * 0.28, GROUND_Y - 3.2); ctx.stroke();
       } else {
-        const lg = ctx.createLinearGradient(pd.x, GROUND_Y - 9, pd.x, GROUND_Y);
-        lg.addColorStop(0, '#1c1917');
-        lg.addColorStop(0.6, lr < 0.5 ? '#9a3412' : '#451a03');
-        lg.addColorStop(1, lr < 0.38 ? '#f97316' : '#5c1d0c');
-        ctx.fillStyle = lg;
+        // Dark crusted magma pool with bold orange-yellow crack seams (ref_23)
+        ctx.fillStyle = '#1c1917'; ctx.strokeStyle = '#0f0e0d'; ctx.lineWidth = 1.9;
         ctx.beginPath(); ctx.moveTo(pd.x - hw, GROUND_Y);
-        ctx.quadraticCurveTo(pd.x - hw * 0.45, GROUND_Y - 9, pd.x, GROUND_Y - 6.5);
-        ctx.quadraticCurveTo(pd.x + hw * 0.5, GROUND_Y - 10, pd.x + hw, GROUND_Y);
-        ctx.closePath(); ctx.fill();
-        ctx.strokeStyle = lr < 0.38 ? '#facc15' : lr < 0.68 ? '#ea580c' : '#7f1d1d';
-        ctx.lineWidth = Math.max(1, 2 * (1 - lr * 0.5));
-        ctx.beginPath(); ctx.moveTo(pd.x - hw * 0.5, GROUND_Y - 2); ctx.quadraticCurveTo(pd.x, GROUND_Y - 6, pd.x + hw * 0.55, GROUND_Y - 2); ctx.stroke();
+        ctx.quadraticCurveTo(pd.x - hw * 0.48, GROUND_Y - 10, pd.x, GROUND_Y - 7);
+        ctx.quadraticCurveTo(pd.x + hw * 0.52, GROUND_Y - 11, pd.x + hw, GROUND_Y);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = lr < 0.4 ? '#fde047' : lr < 0.72 ? '#f97316' : '#9a3412';
+        ctx.lineWidth = Math.max(1.2, 2.6 * (1 - lr * 0.5)); ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(pd.x - hw * 0.55, GROUND_Y - 2.5); ctx.quadraticCurveTo(pd.x - hw * 0.1, GROUND_Y - 7, pd.x + hw * 0.18, GROUND_Y - 3.2); ctx.quadraticCurveTo(pd.x + hw * 0.45, GROUND_Y - 6.5, pd.x + hw * 0.62, GROUND_Y - 2); ctx.stroke();
       }
       ctx.restore();
     }
+    // Crisp curling ink/heat wisps instead of muddy smudge circles
+    ctx.lineCap = 'round';
     for (const s of this.smoke) {
       const t = s.life / s.maxLife, r = lerp(s.r0, s.r1, Math.pow(t, 0.72));
-      const a = Math.sin(clamp(t * 1.1, 0, 1) * Math.PI) * (s.kind === 'steam' ? 0.32 : s.kind === 'frost' ? 0.28 : 0.16);
-      if (a <= 0.01) continue;
-      const g = ctx.createRadialGradient(s.x, s.y, r * 0.08, s.x, s.y, r);
-      if (s.kind === 'steam') { g.addColorStop(0, `rgba(241,245,249,${a})`); g.addColorStop(1, 'rgba(148,163,184,0)'); }
-      else if (s.kind === 'frost') { g.addColorStop(0, `rgba(186,230,253,${a})`); g.addColorStop(1, 'rgba(186,230,253,0)'); }
-      else if (s.kind === 'dust') { g.addColorStop(0, `rgba(128,118,108,${a * 1.3})`); g.addColorStop(1, 'rgba(128,118,108,0)'); }
-      else { g.addColorStop(0, `rgba(42,36,34,${a})`); g.addColorStop(1, 'rgba(42,36,34,0)'); }
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, Math.PI * 2); ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  _ensureField() {
-    if (this._fReady !== undefined) return this._fReady;
-    try {
-      const FW = 640, FH = 212;
-      const c = document.createElement('canvas');
-      c.width = FW; c.height = FH;
-      const gx = c.getContext('2d', { willReadFrequently: true });
-      if (!gx || !gx.getImageData || !gx.createImageData) { this._fReady = false; return false; }
-      this._fc = c; this._fg = gx; this._fw = FW; this._fh = FH;
-      this._fOut = document.createElement('canvas');
-      this._fOut.width = FW; this._fOut.height = FH;
-      this._fgOut = this._fOut.getContext('2d');
-      // Fast pre-baked BLACK-to-alpha radial kernel so R channel stays 0 unless Ice/Lava explicitly writes it!
-      const k = document.createElement('canvas'); k.width = 64; k.height = 64;
-      const kg = k.getContext('2d');
-      const rg = kg.createRadialGradient(32, 32, 1, 32, 32, 32);
-      rg.addColorStop(0, 'rgba(0,0,0,1)');
-      rg.addColorStop(0.45, 'rgba(0,0,0,0.68)');
-      rg.addColorStop(0.78, 'rgba(0,0,0,0.22)');
-      rg.addColorStop(1, 'rgba(0,0,0,0)');
-      kg.fillStyle = rg; kg.fillRect(0, 0, 64, 64);
-      this._kernel = k;
-      this._fReady = true;
-    } catch (_) { this._fReady = false; }
-    return this._fReady;
-  }
-
-  // Tight-bbox pixel shader helper: converts raw alpha mask into crisp stylized surface!
-  _shadeField(ctx, minX, minY, maxX, maxY, mode, timeShift) {
-    const FW = this._fw, FH = this._fh;
-    const x0 = Math.max(1, Math.floor(minX * 0.5) - 4);
-    const y0 = Math.max(1, Math.floor(minY * 0.5) - 4);
-    const x1 = Math.min(FW - 2, Math.ceil(maxX * 0.5) + 4);
-    const y1 = Math.min(FH - 2, Math.ceil(maxY * 0.5) + 4);
-    const w = x1 - x0 + 1, h = y1 - y0 + 1;
-    if (w <= 2 || h <= 2) return;
-
-    const src = this._fg.getImageData(x0, y0, w, h).data;
-    const outImg = this._fgOut.createImageData(w, h);
-    const out = outImg.data;
-    const t = timeShift;
-
-    for (let y = 1; y < h - 1; y++) {
-      const wy = (y0 + y) * 2;
-      const row = y * w * 4;
-      for (let x = 1; x < w - 1; x++) {
-        const i = row + x * 4;
-        const a = src[i + 3];
-        if (a < 42) continue;
-
-        const wx = (x0 + x) * 2;
-        if (mode === 'fire') {
-          // Sculpted anime combustion: carve rolling crimson troughs & pockets right through the body!
-          const n = vnoise(wx * 0.032 - t * 3.8, wy * 0.044 + t * 2.4) - 0.5;
-          const n2 = vnoise(wx * 0.078 - t * 6.2, wy * 0.085 + t * 4.5) - 0.5;
-          const e = a * 0.86 + n * 112 + n2 * 48;
-          if (e < 56) continue;
-          let r, g, b, al = 244;
-          if (e < 86) {
-            // Crisp dark crimson silhouette edge (strong contrast on white arena!)
-            const u = (e - 56) / 30;
-            r = Math.round(lerp(132, 196, u)); g = Math.round(lerp(20, 32, u)); b = Math.round(lerp(18, 22, u));
-            al = Math.round(lerp(170, 248, u));
-          } else if (e < 142) {
-            // Saturated vivid tangerine/orange flame body
-            const u = (e - 86) / 56;
-            r = Math.round(lerp(214, 250, u)); g = Math.round(lerp(62, 134, u)); b = Math.round(lerp(14, 20, u));
-          } else if (e < 194) {
-            // Bold golden yellow sculpted interior
-            const u = (e - 142) / 52;
-            r = Math.round(lerp(250, 254, u)); g = Math.round(lerp(156, 218, u)); b = Math.round(lerp(22, 68, u));
-          } else {
-            // Restrained pale cream-yellow core highlights (never flat white tube!)
-            const u = clamp((e - 194) / 60, 0, 1);
-            r = 254; g = Math.round(lerp(232, 248, u)); b = Math.round(lerp(116, 188, u));
-          }
-          out[i] = r; out[i + 1] = g; out[i + 2] = b; out[i + 3] = al;
-        } else if (mode === 'water') {
-          // Surface-tension liquid reconstruction with live 2D normal & progressive Ice tint!
-          if (a < 58) continue;
-          const iceAmt = src[i]; // R channel is 0 for pure water, climbs toward 255 as it freezes!
-          const axL = src[i - 1], axR = src[i + 7];
-          const ayU = src[i - w * 4 + 3], ayD = src[i + w * 4 + 3];
-          const nx = axL - axR, ny = ayU - ayD;
-          const nlen = Math.hypot(nx, ny) || 1;
-          const ndotl = clamp((-nx * 0.5 - ny * 0.86) / nlen, -1, 1);
-          const rim = clamp((108 - a) / 50, 0, 1);
-          const thick = clamp((a - 86) / 148, 0, 1);
-          const iceF = clamp(iceAmt / 200, 0, 1);
-
-          // Rich translucent ocean turquoise/blue shaded by actual fluid thickness
-          let r = lerp(24, 6, thick), g = lerp(172, 102, thick), b = lerp(212, 148, thick);
-          // Crisp dark sapphire surface-tension contour rim
-          r = lerp(r, 12, rim * 0.88); g = lerp(g, 68, rim * 0.88); b = lerp(b, 106, rim * 0.88);
-          // Directional pale cyan specular crest highlight from live surface normal!
-          if (ndotl > 0.28 && a > 70) {
-            const sp = clamp((ndotl - 0.28) / 0.52, 0, 1) * (0.58 + rim * 0.42);
-            r = lerp(r, 224, sp); g = lerp(g, 248, sp); b = lerp(b, 255, sp);
-          }
-          // Subtle automatic foam crest on thin disturbed fronts
-          if (a > 72 && a < 106 && ndotl > 0.52) {
-            r = lerp(r, 245, 0.62); g = lerp(g, 253, 0.62); b = lerp(b, 255, 0.62);
-          }
-          // Progressive Water -> Ice shading shift
-          if (iceF > 0.08) {
-            const ir = lerp(196, 12, rim * 0.68), ig = lerp(244, 115, rim * 0.68), ib = lerp(255, 178, rim * 0.68);
-            r = lerp(r, ir, iceF); g = lerp(g, ig, iceF); b = lerp(b, ib, iceF);
-          }
-          const aa = a < 76 ? (a - 58) / 18 : 1;
-          out[i] = Math.round(r); out[i + 1] = Math.round(g); out[i + 2] = Math.round(b);
-          out[i + 3] = Math.round(aa * lerp(182, 232, thick * 0.68 + iceF * 0.32));
-        } else {
-          // Dense molten Lava: rugged dark charcoal/brown crust with narrow glowing magma fissures!
-          if (a < 68) continue;
-          const heat = src[i]; // R channel is temperature (0..255)
-          const axL = src[i - 1], axR = src[i + 7];
-          const ayU = src[i - w * 4 + 3], ayD = src[i + w * 4 + 3];
-          const nx = axL - axR, ny = ayU - ayD;
-          const nlen = Math.hypot(nx, ny) || 1;
-          const shade = clamp((-nx * 0.45 - ny * 0.85) / nlen * 0.5 + 0.5, 0, 1);
-
-          // Procedural Voronoi-like fracture cracks riding across the heavy basalt crust
-          const c1 = Math.abs(vnoise(wx * 0.052 - t * 0.42, wy * 0.058) - 0.5);
-          const c2 = Math.abs(vnoise(wx * 0.088 + 14, wy * 0.088 - t * 0.32) - 0.5);
-          const fissure = Math.min(c1, c2);
-          const hotEdge = clamp(heat / 230, 0, 1);
-          const crackW = lerp(0.014, 0.048, hotEdge);
-          const crackOpen = fissure < crackW || (a < 94 && hotEdge > 0.72);
-
-          let r, g, b;
-          if (crackOpen && hotEdge > 0.25) {
-            // Vivid razor-sharp orange-yellow exposed magma vein
-            const glow = clamp((1 - fissure / Math.max(0.01, crackW)) * hotEdge, 0, 1);
-            r = Math.round(lerp(214, 254, glow));
-            g = Math.round(lerp(68, 212, glow * glow));
-            b = Math.round(lerp(14, 54, glow * glow));
-          } else {
-            // Heavy matte dark charcoal / brown / deep-red basalt crust
-            const warm = fissure < crackW * 2.2 ? (1 - (fissure - crackW) / (crackW * 1.2)) * hotEdge * 0.45 : 0;
-            r = Math.round(lerp(28, 76, shade * 0.65) + warm * 110);
-            g = Math.round(lerp(22, 34, shade * 0.65) + warm * 24);
-            b = Math.round(lerp(20, 26, shade * 0.6));
-          }
-          const aa = a < 86 ? (a - 68) / 18 : 1;
-          out[i] = Math.min(255, r); out[i + 1] = Math.min(255, g); out[i + 2] = Math.min(255, b); out[i + 3] = Math.round(aa * 248);
-        }
+      const a = Math.sin(clamp(t * 1.1, 0, 1) * Math.PI) * (s.kind === 'steam' ? 0.42 : s.kind === 'dust' ? 0.34 : 0.28);
+      if (a <= 0.02) continue;
+      ctx.save(); ctx.globalAlpha = a;
+      if (s.kind === 'dust') {
+        ctx.strokeStyle = '#78716c'; ctx.lineWidth = Math.max(1.2, r * 0.24);
+        ctx.beginPath(); ctx.arc(s.x, s.y, r * 0.6, Math.PI * 1.05, Math.PI * 1.9); ctx.stroke();
+      } else {
+        ctx.strokeStyle = s.kind === 'steam' ? '#94a3b8' : s.kind === 'frost' ? '#7dd3fc' : '#44403c';
+        ctx.lineWidth = Math.max(1.2, lerp(2.2, 0.8, t));
+        const sw = Math.sin(S.time * 5 + s.seed) * r * 0.35;
+        ctx.beginPath(); ctx.moveTo(s.x - sw * 0.4, s.y + r * 0.4);
+        ctx.quadraticCurveTo(s.x + sw, s.y, s.x - sw * 0.5, s.y - r * 0.6); ctx.stroke();
       }
+      ctx.restore();
     }
-    this._fgOut.putImageData(outImg, 0, 0);
-    ctx.save();
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(this._fOut, 0, 0, w, h, x0 * 2, y0 * 2, w * 2, h * 2);
     ctx.restore();
+  }
+
+  _drawRibbon(ctx, pts, wHead, wTail, col, lens) {
+    if (!pts || pts.length < 2) return;
+    const n = pts.length;
+    const left = [], right = [];
+    for (let i = 0; i < n; i++) {
+      const u = i / (n - 1);
+      const p0 = pts[Math.max(0, i - 1)], p1 = pts[Math.min(n - 1, i + 1)];
+      const dx = p1.x - p0.x, dy = p1.y - p0.y, l = Math.hypot(dx, dy) || 1;
+      // Smooth double-ended taper (no sharp flat butt triangles!)
+      const prof = lens
+        ? Math.sin(Math.pow(u, 0.85) * Math.PI)
+        : Math.sin(Math.pow(u, 0.62) * Math.PI * 0.94);
+      const hw = lerp(wTail, wHead, prof) * 0.5;
+      const nx = -dy / l * hw, ny = dx / l * hw;
+      left.push({ x: pts[i].x + nx, y: pts[i].y + ny });
+      right.push({ x: pts[i].x - nx, y: pts[i].y - ny });
+    }
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.moveTo(left[0].x, left[0].y);
+    for (let i = 1; i < n - 1; i++) {
+      const mx = (left[i].x + left[i + 1].x) * 0.5, my = (left[i].y + left[i + 1].y) * 0.5;
+      ctx.quadraticCurveTo(left[i].x, left[i].y, mx, my);
+    }
+    ctx.lineTo(pts[n - 1].x, pts[n - 1].y);
+    for (let i = n - 1; i > 0; i--) {
+      const mx = (right[i].x + right[i - 1].x) * 0.5, my = (right[i].y + right[i - 1].y) * 0.5;
+      ctx.quadraticCurveTo(right[i].x, right[i].y, mx, my);
+    }
+    ctx.lineTo(right[0].x, right[0].y);
+    ctx.closePath(); ctx.fill();
   }
 
   drawFront(ctx) {
     ctx.save();
     ctx.beginPath(); ctx.rect(-260, -100, WORLD_W + 520, GROUND_Y + 100); ctx.clip();
 
-    const useField = this._ensureField();
-
-    // 0. Subtle local floor color spill from active intense Fire / Lava / Lightning!
-    if (this.flames.length > 0 || this.lava.length > 0) {
-      let fx = 0, fn = 0;
-      for (const f of this.flames) if (f.y > GROUND_Y - 170) { fx += f.x; fn++; }
-      if (fn >= 3) {
-        fx /= fn;
-        const sg = ctx.createRadialGradient(fx, GROUND_Y - 2, 4, fx, GROUND_Y - 2, 130);
-        sg.addColorStop(0, 'rgba(234,88,12,0.12)'); sg.addColorStop(1, 'rgba(234,88,12,0)');
-        ctx.fillStyle = sg; ctx.beginPath(); ctx.ellipse(fx, GROUND_Y - 2, 140, 18, 0, 0, Math.PI * 2); ctx.fill();
-      }
-    }
-
-    // 1. WATER + PROGRESSIVE ICE (reconstructed surface-tension liquid!)
-    if (this.liquid.length > 0) {
-      if (useField) {
-        const g = this._fg; g.clearRect(0, 0, this._fw, this._fh);
-        let mnX = WORLD_W, mnY = GROUND_Y, mxX = 0, mxY = 0;
-        for (const w of this.liquid) {
-          if (w.freeze >= 0.92) continue;
-          const rad = (w.pooled ? w.r * 2.55 : w.r * 2.25) * 0.5;
-          const cx = w.x * 0.5, cy = w.y * 0.5;
-          mnX = Math.min(mnX, w.x - rad * 2.4); mxX = Math.max(mxX, w.x + rad * 2.4);
-          mnY = Math.min(mnY, w.y - rad * 2.4); mxY = Math.max(mxY, w.y + rad * 2.4);
-          const a = (1 - (w.life / w.maxLife) ** 2) * 0.92;
-          g.globalAlpha = a;
-          g.drawImage(this._kernel, cx - rad, cy - rad, rad * 2, rad * 2);
-          if (w.freeze > 0.1) {
-            g.fillStyle = `rgba(255,0,0,${clamp(w.freeze, 0, 1) * 0.85})`;
-            g.beginPath(); g.arc(cx, cy, rad * 0.72, 0, Math.PI * 2); g.fill();
-          }
+    // 1. WATER + PROGRESSIVE ICE (glossy dark-blue contoured ribbons + white inner highlights + sharp teardrops — ref_25/26!)
+    const L = this.liquid;
+    if (L.length > 0) {
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      // Thin cohesive bridges between nearby liquid droplets (open gaps preserved!)
+      const bridges = [];
+      for (let i = 0; i < L.length; i++) {
+        const a = L[i]; if (a.freeze >= 0.72) continue;
+        for (let j = i + 1; j < Math.min(L.length, i + 9); j++) {
+          const b = L[j]; if (b.freeze >= 0.72) continue;
+          const d = Math.hypot(b.x - a.x, b.y - a.y);
+          if (d > 4 && d < (a.r + b.r) * 2.15) bridges.push([a, b]);
         }
-        g.globalAlpha = 1;
-        this._shadeField(ctx, mnX, mnY, mxX, mxY, 'water', S.time);
       }
-      // Crisp full-DPR secondary spray flecks & faceted emerging ice crystals
-      for (const w of this.liquid) {
-        const t = w.life / w.maxLife, a = (1 - t * t) * 0.88;
-        if (w.freeze > 0.38) {
-          ctx.save(); ctx.globalAlpha = a * clamp((w.freeze - 0.32) / 0.45, 0.35, 1);
-          ctx.translate(w.x, w.y); ctx.rotate(w.rot);
-          const s = w.r * 1.1;
-          ctx.fillStyle = 'rgba(224,242,254,0.88)'; ctx.strokeStyle = '#0369a1'; ctx.lineWidth = 1.15;
-          ctx.beginPath(); ctx.moveTo(s * 1.2, 0); ctx.lineTo(-s * 0.25, -s * 0.75); ctx.lineTo(-s * 0.95, -s * 0.12); ctx.lineTo(-s * 0.2, s * 0.7); ctx.closePath();
+      // Pass 1: crisp dark-sapphire outer ink contour
+      for (const [a, b] of bridges) {
+        const al = Math.min(1 - (a.life / a.maxLife) ** 2, 1 - (b.life / b.maxLife) ** 2) * 0.9;
+        ctx.strokeStyle = `rgba(12,74,110,${al.toFixed(3)})`;
+        ctx.lineWidth = Math.max(3, (a.r + b.r) * 0.62 + 3.2);
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      }
+      for (const w of L) {
+        if (w.freeze >= 0.55) continue;
+        const a = (1 - (w.life / w.maxLife) ** 2) * 0.94;
+        ctx.globalAlpha = a;
+        if (w.hist && w.hist.length >= 2) this._drawRibbon(ctx, w.hist, w.r * 1.95 + 3.4, 2.0, '#0c4a6e', false);
+        else { ctx.fillStyle = '#0c4a6e'; ctx.beginPath(); ctx.arc(w.x, w.y, w.r + 1.6, 0, Math.PI * 2); ctx.fill(); }
+      }
+      // Pass 2: vibrant cerulean / turquoise liquid body
+      for (const [a, b] of bridges) {
+        const al = Math.min(1 - (a.life / a.maxLife) ** 2, 1 - (b.life / b.maxLife) ** 2) * 0.94;
+        ctx.strokeStyle = `rgba(14,165,233,${al.toFixed(3)})`;
+        ctx.lineWidth = Math.max(2, (a.r + b.r) * 0.62);
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      }
+      for (const w of L) {
+        if (w.freeze >= 0.55) continue;
+        const a = (1 - (w.life / w.maxLife) ** 2) * 0.94;
+        ctx.globalAlpha = a;
+        const bodyCol = w.freeze > 0.15 ? '#7dd3fc' : '#0ea5e9';
+        if (w.hist && w.hist.length >= 2) this._drawRibbon(ctx, w.hist, w.r * 1.95, 0.8, bodyCol, false);
+        else { ctx.fillStyle = bodyCol; ctx.beginPath(); ctx.arc(w.x, w.y, w.r, 0, Math.PI * 2); ctx.fill(); }
+      }
+      // Pass 3: crisp glossy cyan/white sweeping highlight streaks & detached teardrop sheen (ref_26!)
+      ctx.globalAlpha = 1;
+      for (const w of L) {
+        const t = w.life / w.maxLife, a = (1 - t * t) * 0.92;
+        if (w.freeze >= 0.42) {
+          ctx.save(); ctx.globalAlpha = a; ctx.translate(w.x, w.y); ctx.rotate(w.rot);
+          const s = w.r * 1.25;
+          ctx.fillStyle = '#e0f2fe'; ctx.strokeStyle = '#0369a1'; ctx.lineWidth = 1.65;
+          ctx.beginPath(); ctx.moveTo(s * 1.25, 0); ctx.lineTo(-s * 0.25, -s * 0.78); ctx.lineTo(-s * 1.0, -s * 0.12); ctx.lineTo(-s * 0.2, s * 0.72); ctx.closePath();
           ctx.fill(); ctx.stroke();
-          ctx.fillStyle = 'rgba(255,255,255,0.75)';
-          ctx.beginPath(); ctx.moveTo(s * 0.9, 0); ctx.lineTo(-s * 0.2, -s * 0.52); ctx.lineTo(-s * 0.1, 0); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.moveTo(s * 0.95, 0); ctx.lineTo(-s * 0.2, -s * 0.56); ctx.lineTo(-s * 0.1, 0); ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = 'rgba(3,105,161,0.55)'; ctx.lineWidth = 1.0;
+          ctx.beginPath(); ctx.moveTo(-s * 0.4, -s * 0.1); ctx.lineTo(s * 0.5, s * 0.15); ctx.stroke();
           ctx.restore();
-        } else if (!w.pooled && Math.hypot(w.x - w.px, w.y - w.py) > 4.5) {
-          ctx.fillStyle = `rgba(224,242,254,${(a * 0.72).toFixed(3)})`;
-          ctx.beginPath(); ctx.arc(w.x, w.y - w.r * 0.25, Math.max(1, w.r * 0.22), 0, Math.PI * 2); ctx.fill();
-        }
-      }
-    }
-
-    // 2. LAVA (viscous dark cracked basalt crust over glowing fissures!)
-    if (this.lava.length > 0) {
-      if (useField) {
-        const g = this._fg; g.clearRect(0, 0, this._fw, this._fh);
-        let mnX = WORLD_W, mnY = GROUND_Y, mxX = 0, mxY = 0;
-        for (const l of this.lava) {
-          const rad = l.r * 1.95 * 0.5;
-          const cx = l.x * 0.5, cy = l.y * 0.5;
-          mnX = Math.min(mnX, l.x - rad * 2.5); mxX = Math.max(mxX, l.x + rad * 2.5);
-          mnY = Math.min(mnY, l.y - rad * 2.5); mxY = Math.max(mxY, l.y + rad * 2.5);
-          g.globalAlpha = Math.min(1, (1 - l.life / l.maxLife) * 2.2);
-          g.drawImage(this._kernel, cx - rad, cy - rad, rad * 2, rad * 2);
-          if (l.temp > 0.2) {
-            g.fillStyle = `rgba(255,0,0,${clamp(l.temp, 0, 1) * 0.78})`;
-            g.beginPath(); g.arc(cx, cy, rad * 0.65, 0, Math.PI * 2); g.fill();
+        } else {
+          ctx.globalAlpha = a * 0.92;
+          if (w.hist && w.hist.length >= 3) {
+            ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = Math.max(1.2, w.r * 0.34);
+            ctx.beginPath();
+            for (let i = 1; i < w.hist.length; i++) {
+              const p = w.hist[i];
+              if (i === 1) ctx.moveTo(p.x - 1, p.y - w.r * 0.36);
+              else ctx.lineTo(p.x - 1, p.y - w.r * 0.36);
+            }
+            ctx.stroke();
+          } else {
+            ctx.fillStyle = '#f0f9ff';
+            ctx.beginPath(); ctx.arc(w.x - w.r * 0.25, w.y - w.r * 0.32, Math.max(1.1, w.r * 0.28), 0, Math.PI * 2); ctx.fill();
           }
         }
-        g.globalAlpha = 1;
-        this._shadeField(ctx, mnX, mnY, mxX, mxY, 'lava', S.time);
-      } else {
-        for (const l of this.lava) {
-          ctx.fillStyle = l.temp > 0.5 ? '#ea580c' : '#292524';
-          ctx.beginPath(); ctx.arc(l.x, l.y, l.r, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // 2. LAVA (70% heavy dark charcoal/brown basalt crust + crisp glowing orange-yellow fissure veins — ref_20–24!)
+    const LV = this.lava;
+    if (LV.length > 0) {
+      for (const l of LV) {
+        const a = Math.min(1, (1 - l.life / l.maxLife) * 2.2);
+        ctx.save(); ctx.globalAlpha = a;
+        // Thick dark-crusted dripping molten tail
+        if (l.hist && l.hist.length >= 2) {
+          this._drawRibbon(ctx, l.hist, l.r * 1.9 + 3, 4.0, '#1c1917', false);
+          this._drawRibbon(ctx, l.hist, l.r * 0.9, 1.5, l.temp > 0.55 ? '#ea580c' : '#7c2d12', false);
         }
+        ctx.translate(l.x, l.y); ctx.rotate(l.crustAng);
+        const r = l.r * 1.24;
+        // Heavy dark charcoal basalt body with crisp ink rim (NO yellow polka dots!)
+        ctx.fillStyle = '#211b19';
+        ctx.strokeStyle = '#110e0d'; ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        for (let k = 0; k < 7; k++) {
+          const ang = (k / 7) * Math.PI * 2;
+          const rr = r * (0.86 + Math.sin(ang * 3 + l.seed) * 0.16);
+          if (k === 0) ctx.moveTo(Math.cos(ang) * rr, Math.sin(ang) * rr);
+          else ctx.lineTo(Math.cos(ang) * rr, Math.sin(ang) * rr);
+        }
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        // Jagged glowing orange-red-yellow magma crack veins across dark basalt surface
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        const veinCol = l.temp > 0.62 ? '#f97316' : l.temp > 0.35 ? '#dc2626' : '#7f1d1d';
+        const veinW = lerp(1.6, 3.8, l.temp);
+        ctx.strokeStyle = veinCol; ctx.lineWidth = veinW;
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.72, -r * 0.15); ctx.lineTo(-r * 0.18, r * 0.18); ctx.lineTo(r * 0.38, -r * 0.22); ctx.lineTo(r * 0.75, r * 0.08);
+        ctx.moveTo(-r * 0.18, r * 0.18); ctx.lineTo(-r * 0.05, r * 0.72);
+        ctx.moveTo(r * 0.1, -r * 0.04); ctx.lineTo(-r * 0.15, -r * 0.68);
+        ctx.stroke();
+        if (l.temp > 0.42) {
+          ctx.strokeStyle = '#fde047'; ctx.lineWidth = Math.max(1.0, veinW * 0.42);
+          ctx.beginPath();
+          ctx.moveTo(-r * 0.56, -r * 0.08); ctx.lineTo(-r * 0.18, r * 0.18); ctx.lineTo(r * 0.38, -r * 0.22);
+          ctx.stroke();
+        }
+        ctx.restore();
       }
     }
 
-    // 3. FIRE (sculpted rolling anime combustion field — crimson edge, vivid orange, gold interior!)
-    if (this.flames.length > 0) {
-      if (useField) {
-        const g = this._fg; g.clearRect(0, 0, this._fw, this._fh);
-        let mnX = WORLD_W, mnY = GROUND_Y, mxX = 0, mxY = 0;
-        for (const f of this.flames) {
-          const t = f.life / f.maxLife;
-          const sz = f.size * (t < 0.18 ? lerp(0.75, 1.25, t / 0.18) : lerp(1.25, 0.28, (t - 0.18) / 0.82));
-          const rad = sz * 1.15;
-          mnX = Math.min(mnX, f.x - rad * 2.4); mxX = Math.max(mxX, f.x + rad * 2.4);
-          mnY = Math.min(mnY, f.y - rad * 2.4); mxY = Math.max(mxY, f.y + rad * 2.4);
-          g.globalAlpha = clamp((1 - t * t) * f.heat * 0.62, 0, 1);
-          const ang = Math.atan2(f.vy, f.vx);
-          const stretch = clamp(1 + Math.hypot(f.vx, f.vy) / 520, 1.0, 2.05);
-          g.save(); g.translate(f.x * 0.5, f.y * 0.5); g.rotate(ang);
-          g.drawImage(this._kernel, -rad * stretch * 0.65, -rad * 0.5, rad * stretch * 1.15, rad);
-          g.restore();
-          // Stamp curling history wake so adjacent flames fuse seamlessly!
-          if (f.hist.length >= 2) {
-            const p0 = f.hist[0];
-            g.globalAlpha *= 0.52;
-            g.drawImage(this._kernel, p0.x * 0.5 - rad * 0.42, p0.y * 0.5 - rad * 0.42, rad * 0.84, rad * 0.84);
-          }
-        }
-        g.globalAlpha = 1;
-        this._shadeField(ctx, mnX, mnY, mxX, mxY, 'fire', S.time);
-      } else {
-        for (const f of this.flames) {
-          ctx.fillStyle = f.heat > 0.6 ? '#facc15' : '#ea580c';
-          ctx.beginPath(); ctx.arc(f.x, f.y, f.size, 0, Math.PI * 2); ctx.fill();
+    // 3. FIRE (sharp hand-drawn anime tapered ribbons — crimson contour, vivid orange sweep, pale gold needle, OPEN negative space! ref_01–11)
+    const FL = this.flames;
+    if (FL.length > 0) {
+      // Pass 1: crisp deep-red / crimson ink-edged outer flicks
+      for (const f of FL) {
+        const t = f.life / f.maxLife;
+        const sz = f.size * (t < 0.16 ? lerp(0.75, 1.32, t / 0.16) : lerp(1.32, 0.22, (t - 0.16) / 0.84));
+        const a = clamp((1 - t * t) * 1.15, 0, 0.96);
+        ctx.globalAlpha = a;
+        if (f.hist && f.hist.length >= 2) {
+          const tipX = f.x + f.vx * 0.025, tipY = f.y + f.vy * 0.025;
+          const pts = [...f.hist, { x: tipX, y: tipY }];
+          this._drawRibbon(ctx, pts, sz * 1.48, 0.5, f.heat > 0.35 ? '#b91c1c' : '#7f1d1d', false);
+        } else {
+          ctx.fillStyle = '#b91c1c'; ctx.beginPath(); ctx.arc(f.x, f.y, sz * 0.65, 0, Math.PI * 2); ctx.fill();
         }
       }
+      // Pass 2: vivid tangerine/orange tapered marker stroke
+      for (const f of FL) {
+        const t = f.life / f.maxLife;
+        const sz = f.size * (t < 0.16 ? lerp(0.75, 1.32, t / 0.16) : lerp(1.32, 0.22, (t - 0.16) / 0.84));
+        const a = clamp((1 - t * t) * 1.2, 0, 0.98);
+        ctx.globalAlpha = a;
+        if (f.hist && f.hist.length >= 2) {
+          const tipX = f.x + f.vx * 0.022, tipY = f.y + f.vy * 0.022;
+          const pts = [...f.hist, { x: tipX, y: tipY }];
+          this._drawRibbon(ctx, pts, sz * 1.08, 0.3, f.heat > 0.45 ? '#f97316' : '#ea580c', false);
+        }
+      }
+      // Pass 3: razor-hot bright gold-yellow interior tongue needle
+      for (const f of FL) {
+        if (f.heat < 0.36) continue;
+        const t = f.life / f.maxLife;
+        const sz = f.size * (t < 0.16 ? lerp(0.7, 1.15, t / 0.16) : lerp(1.15, 0.18, (t - 0.16) / 0.84));
+        ctx.globalAlpha = clamp(f.heat * 1.1, 0, 0.98);
+        if (f.hist && f.hist.length >= 3) {
+          const sub = f.hist.slice(Math.max(0, f.hist.length - 6));
+          this._drawRibbon(ctx, sub, sz * 0.62, 0.2, f.heat > 0.72 ? '#fef08a' : '#facc15', false);
+        }
+      }
+      ctx.globalAlpha = 1;
     }
 
-    // 4. Rigid parent-derived debris pieces with mineral highlight & edge contrast
+    // 4. Rigid parent-derived debris pieces with bold ink outline & mineral highlight (ref_12–16)
     for (const d of this.debris) {
       const a = Math.min(1, (1 - d.life / d.maxLife) * 2.2);
       ctx.save(); ctx.globalAlpha = a; ctx.translate(d.x, d.y); ctx.rotate(d.rot);
-      ctx.fillStyle = d.col; ctx.strokeStyle = d.edgeCol; ctx.lineWidth = 1.25;
+      ctx.fillStyle = d.col; ctx.strokeStyle = d.edgeCol; ctx.lineWidth = 1.6;
       ctx.beginPath();
       d.poly.pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
       ctx.closePath(); ctx.fill(); ctx.stroke();
       if (d.poly.pts.length >= 3) {
-        ctx.fillStyle = d.meltable ? 'rgba(255,255,255,0.68)' : 'rgba(232,224,212,0.45)';
+        ctx.fillStyle = d.meltable ? 'rgba(255,255,255,0.78)' : 'rgba(232,224,212,0.52)';
         ctx.beginPath(); ctx.moveTo(d.poly.pts[0].x * 0.85, d.poly.pts[0].y * 0.85);
         ctx.lineTo(d.poly.pts[1].x * 0.85, d.poly.pts[1].y * 0.85); ctx.lineTo(0, 0); ctx.closePath(); ctx.fill();
       }
       ctx.restore();
     }
 
-    // 5. Sparse Air RK2 curved streamlines (85%+ open white canvas, zero random jitter!)
+    // 5. Crisp tapered teal-gray Air wind ribbons following AirField velocity grid (ref_28–33: open white space!)
     ctx.lineCap = 'round';
     for (const p of this.airPts) {
-      const a = Math.sin((p.life / p.maxLife) * Math.PI) * 0.46;
-      if (a <= 0.02) continue;
-      ctx.strokeStyle = `rgba(100,116,139,${a.toFixed(3)})`;
-      ctx.lineWidth = p.r * 0.62;
-      ctx.beginPath(); ctx.moveTo(p.x, p.y);
-      let sx = p.x, sy = p.y;
-      for (let step = 0; step < 3; step++) {
-        const fv = this.air.sample(sx, sy);
-        const ln = Math.hypot(fv.u, fv.v);
-        if (ln < 12) break;
-        const sc = Math.min(8, ln * 0.025);
-        sx -= (fv.u / ln) * sc; sy -= (fv.v / ln) * sc;
-        ctx.lineTo(sx, sy);
+      const a = Math.sin((p.life / p.maxLife) * Math.PI) * 0.68;
+      if (a <= 0.03) continue;
+      if (p.hist && p.hist.length >= 3) {
+        ctx.globalAlpha = a;
+        this._drawRibbon(ctx, p.hist, p.r * 1.15, 0.2, '#0f766e', true);
+        ctx.globalAlpha = a * 0.8;
+        this._drawRibbon(ctx, p.hist.slice(1), p.r * 0.55, 0.1, '#99f6e4', true);
+      } else {
+        ctx.strokeStyle = `rgba(15,118,110,${(a * 0.8).toFixed(3)})`;
+        ctx.lineWidth = p.r * 0.75;
+        ctx.beginPath(); ctx.moveTo(p.x, p.y);
+        let sx = p.x, sy = p.y;
+        for (let step = 0; step < 3; step++) {
+          const fv = this.air.sample(sx, sy);
+          const ln = Math.hypot(fv.u, fv.v);
+          if (ln < 12) break;
+          const sc = Math.min(10, ln * 0.03);
+          sx -= (fv.u / ln) * sc; sy -= (fv.v / ln) * sc;
+          ctx.lineTo(sx, sy);
+        }
+        ctx.stroke();
       }
-      ctx.stroke();
     }
+    ctx.globalAlpha = 1;
 
-    // 6. Visual-only pressure accents (broken vertical Fire Blast ellipse, Air compression arc)
+    // 6. Visual-only crisp launch pressure rings (ref_09 Fire Blast, ref_10 Skyfall, ref_27 Air Blast!)
     for (const ac of this.accents) {
-      const t = ac.life / ac.maxLife, a = (1 - t) * 0.72;
-      ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = ac.col; ctx.lineWidth = Math.max(1, (1 - t) * 2.6); ctx.lineCap = 'round';
+      const t = ac.life / ac.maxLife, a = (1 - t) * 0.88;
+      ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = ac.col; ctx.lineWidth = Math.max(1.2, (1 - t) * 3.2); ctx.lineCap = 'round';
       const rx = lerp(ac.r0, ac.r1, t) * ac.rxScale, ry = lerp(ac.r0, ac.r1, t) * ac.ryScale;
       if (ac.broken) {
         for (let k = 0; k < 3; k++) {
-          const s0 = k * 2.1 + 0.2;
-          ctx.beginPath(); ctx.ellipse(ac.x, ac.y, rx, ry, 0, s0, s0 + 1.15); ctx.stroke();
+          const s0 = k * 2.1 + 0.15;
+          ctx.beginPath(); ctx.ellipse(ac.x, ac.y, rx, ry, 0, s0, s0 + 1.45); ctx.stroke();
         }
       } else {
         ctx.beginPath(); ctx.ellipse(ac.x, ac.y, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
@@ -1276,11 +1225,24 @@ class VFX {
       ctx.restore();
     }
 
-    // 7. Sparks & tapered seeded anime Lightning discharges (tight halo + crisp pale core!)
+    // 7. Sparks, 4-point diamond ember glints (ref_03/08/11/38), & tapered seeded Lightning!
     for (const sp of this.sparks) {
-      const a = 1 - sp.life / sp.maxLife, ang = Math.atan2(sp.vy, sp.vx);
-      ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = sp.col; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(sp.x, sp.y); ctx.lineTo(sp.x - Math.cos(ang) * sp.len, sp.y - Math.sin(ang) * sp.len); ctx.stroke();
+      const a = 1 - sp.life / sp.maxLife;
+      ctx.save(); ctx.globalAlpha = a;
+      if (sp.star) {
+        const s = sp.len * (0.65 + (1 - a) * 0.45);
+        ctx.fillStyle = sp.col;
+        ctx.beginPath();
+        ctx.moveTo(sp.x, sp.y - s); ctx.lineTo(sp.x + s * 0.24, sp.y - s * 0.24);
+        ctx.lineTo(sp.x + s, sp.y); ctx.lineTo(sp.x + s * 0.24, sp.y + s * 0.24);
+        ctx.lineTo(sp.x, sp.y + s); ctx.lineTo(sp.x - s * 0.24, sp.y + s * 0.24);
+        ctx.lineTo(sp.x - s, sp.y); ctx.lineTo(sp.x - s * 0.24, sp.y - s * 0.24);
+        ctx.closePath(); ctx.fill();
+      } else {
+        const ang = Math.atan2(sp.vy, sp.vx);
+        ctx.strokeStyle = sp.col; ctx.lineWidth = 1.9; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(sp.x, sp.y); ctx.lineTo(sp.x - Math.cos(ang) * sp.len, sp.y - Math.sin(ang) * sp.len); ctx.stroke();
+      }
       ctx.restore();
     }
     for (const b of this.bolts) {
@@ -1298,19 +1260,23 @@ class VFX {
       ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.globalAlpha = post;
       if (prog > 0.55) {
         for (const br of b.branches) {
-          drawTapered(br, br.length, 'rgba(79,70,229,0.28)', 3.6, 0.9);
-          drawTapered(br, br.length, '#818cf8', 1.7, 0.6);
+          drawTapered(br, br.length, '#312e81', 3.4, 0.9);
+          drawTapered(br, br.length, '#a5b4fc', 1.6, 0.6);
         }
       }
-      drawTapered(b.pts, count, 'rgba(79,70,229,0.24)', b.thick ? 14 : 9, 4);
-      drawTapered(b.pts, count, '#4338ca', b.thick ? 6.8 : 4.2, 1.8);
-      drawTapered(b.pts, count, '#a5b4fc', b.thick ? 3.8 : 2.3, 1.0);
-      drawTapered(b.pts, count, '#f8fafc', b.thick ? 1.9 : 1.1, 0.5);
-      // Compact contact snap ring at terminus once leader arrives
+      drawTapered(b.pts, count, '#1e1b4b', b.thick ? 9.5 : 6.2, 2.2);
+      drawTapered(b.pts, count, '#4f46e5', b.thick ? 6.4 : 4.0, 1.5);
+      drawTapered(b.pts, count, '#c7d2fe', b.thick ? 3.5 : 2.1, 0.9);
+      drawTapered(b.pts, count, '#ffffff', b.thick ? 1.8 : 1.0, 0.45);
       if (prog >= 0.92 && b.pts.length > 0) {
-        const end = b.pts[b.pts.length - 1];
-        ctx.strokeStyle = '#a5b4fc'; ctx.lineWidth = 1.6 * post;
-        ctx.beginPath(); ctx.arc(end.x, end.y, lerp(6, 26, 1 - post), 0, Math.PI * 2); ctx.stroke();
+        const end = b.pts[b.pts.length - 1], s = lerp(24, 8, 1 - post);
+        ctx.fillStyle = '#e0e7ff'; ctx.strokeStyle = '#312e81'; ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(end.x, end.y - s); ctx.lineTo(end.x + s * 0.22, end.y - s * 0.22);
+        ctx.lineTo(end.x + s, end.y); ctx.lineTo(end.x + s * 0.22, end.y + s * 0.22);
+        ctx.lineTo(end.x, end.y + s); ctx.lineTo(end.x - s * 0.22, end.y + s * 0.22);
+        ctx.lineTo(end.x - s, end.y); ctx.lineTo(end.x - s * 0.22, end.y - s * 0.22);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
       }
       ctx.restore();
     }
@@ -2537,6 +2503,7 @@ function updateAct(f, dt) {
         const spread = (a.burstsFired - 2) * 0.075;
         const spd = 610;
         const vx = a.dir * spd * Math.cos(0.68 + spread), vy = spd * Math.sin(0.68 + spread);
+        if (a.burstsFired === 0) S.vfx.accent(h.x + a.dir * 12, h.y + 8, 8, 30, 1.1, 0.34, 0.42, '#dc2626', false);
         S.projs.push({
           kind: 'sky_burst', castId: a.castId, roundId: a.roundId, budgetMax: SKYFALL_DAMAGE_BUDGET,
           owner: f.id, team: f.team, el: 'fire', x: h.x, y: h.y, px: h.x, py: h.y,
@@ -2713,21 +2680,24 @@ function fireAct(f, a) {
     }
   } else if (id === 'fire_blast') {
     const ch = clamp(a.charge / 1.2, 0.15, 1); f.vx -= dir * (65 + ch * 100);
-    // Brief broken vertical pressure ellipse accent just ahead of palms (ZERO hitbox!)
-    S.vfx.accent(ox + dir * 18, oy, 14, 52 + ch * 16, 0.36, 1.15, 0.22, 'rgba(234,88,12,0.45)', true);
+    // Crisp red-orange vertical launch pressure ring ahead of palms (ref_09 — ZERO hitbox!)
+    S.vfx.accent(ox + dir * 18, oy, 16, 56 + ch * 18, 0.34, 1.18, 0.28, '#dc2626', true);
+    S.vfx.accent(ox + dir * 24, oy, 8, 36 + ch * 12, 0.28, 1.05, 0.2, '#f97316', false);
+    S.vfx.glint(ox + dir * 22, oy + rand(-18, 18), 10 + ch * 6, '#f97316', 0.26);
     S.projs.push({ kind: 'fire_blast', castId: a.castId, roundId: a.roundId, owner: f.id, team: f.team, el: 'fire', x: ox, y: oy, px: ox, py: oy, vx: dir * (520 + ch * 220), vy: 0, r: 18 + ch * 22, dmg: Math.round(18 + ch * 28), kbX: 220 + ch * 220, kbY: -90 - ch * 120, burn: 2.2 + ch, ch, life: 0, max: 1.0, hits: new Set() });
   } else if (id === 'flame_sweep') {
     f.vx += dir * 92; S.shake = Math.max(S.shake, 5);
     const ft = f.j.ff, hip = f.j.hip;
-    // Tall curling crescent front radiating directly along the real rising foot arc (open space behind front!)
-    for (let i = 0; i < 18; i++) {
-      const u = i / 17;
-      const ang = lerp(-0.22, 1.12, u);
-      const rad = lerp(62, 76, Math.sin(u * Math.PI));
+    // Tall curling crescent ribbons sweeping along the real rising foot arc with open negative space behind (ref_03/08!)
+    for (let i = 0; i < 16; i++) {
+      const u = i / 15;
+      const ang = lerp(-0.24, 1.14, u);
+      const rad = lerp(64, 82, Math.sin(u * Math.PI));
       const fx = hip.x + dir * Math.cos(ang) * rad;
       const fy = hip.y - Math.sin(ang) * rad;
       const tx = -Math.sin(ang) * dir, ty = -Math.cos(ang);
-      S.vfx.flame(fx, fy, dir * (170 + u * 190) + tx * 90, ty * 140 - rand(80, 170), rand(11, 18), rand(0.28, 0.44), 1.0);
+      S.vfx.flame(fx, fy, dir * (160 + u * 210) + tx * 110, ty * 150 - rand(85, 180), rand(10, 17), rand(0.28, 0.44), 1.0);
+      if (i % 4 === 0) S.vfx.glint(fx + dir * rand(8, 32), fy + rand(-18, 12), rand(7, 12), i % 8 === 0 ? '#f97316' : '#facc15', 0.34);
     }
     areaHit(f, a.castId, a.roundId, ft.x + dir * 12, ft.y + 18, 80, 24, dir * 320, -250, 'fire', 2.4);
   } else if (id === 'l_bolt') {
@@ -2787,7 +2757,10 @@ function fireAct(f, a) {
   } else if (id === 'a_blast') {
     const ch = clamp(a.charge / 1.1, 0.15, 1);
     S.vfx.air.inject(ox + dir * 24, oy, 110 + ch * 50, dir * (580 + ch * 320), 0, 0);
-    S.vfx.accent(ox + dir * 20, oy, 16, 78 + ch * 34, 0.35, 1.0, 0.24, 'rgba(71,85,105,0.44)', true);
+    // Layered concentric oval palm pressure rings (ref_27 — ZERO hitbox!)
+    S.vfx.accent(ox + dir * 20, oy, 14, 76 + ch * 34, 0.34, 1.05, 0.28, '#0f766e', true);
+    S.vfx.accent(ox + dir * 42, oy, 10, 56 + ch * 26, 0.3, 0.92, 0.24, '#14b8a6', false);
+    for (let i = 0; i < 5; i++) S.vfx.spark(ox + dir * 12, oy + (i - 2) * 14, dir * rand(380, 620), (i - 2) * 28, rand(18, 32), '#0f766e', 0.2);
     S.projs.push({ kind: 'air_blast', castId: a.castId, roundId: a.roundId, owner: f.id, team: f.team, el: 'air', x: ox, y: oy, px: ox, py: oy, vx: dir * 680, vy: 0, r: 34 + ch * 26, dmg: Math.round(14 + ch * 10), kbX: 440 + ch * 220, kbY: -140, life: 0, max: 0.56, hits: new Set() });
   } else if (id === 'a_tornado') {
     S.effects.push({ kind: 'tornado', castId: a.castId, roundId: a.roundId, owner: f.id, team: f.team, x: f.x + dir * 110, vx: dir * 145, r: 78, h: 240, life: 0, max: 2.5, hit: new Set() });
@@ -2810,13 +2783,22 @@ function nearTargetX(f, maxR, fb) {
 }
 function spawnHitFX(x, y, el, dir, pwr) {
   const n = Math.min(14, Math.round(4 + pwr * 0.25));
+  if (el === 'fire' && pwr >= 14) {
+    S.vfx.glint(x, y, 16, '#facc15', 0.22);
+    S.vfx.accent(x, y, 10, 42 + pwr * 0.6, 1, 1, 0.2, '#b91c1c', true);
+  } else if (el === 'earth' && pwr >= 14) {
+    for (let k = 0; k < 5; k++) {
+      const a = rand(0, Math.PI * 2);
+      S.vfx.spark(x, y, Math.cos(a) * rand(240, 420), Math.sin(a) * rand(240, 420), rand(14, 24), '#1c1917', 0.16);
+    }
+  }
   for (let i = 0; i < n; i++) {
-    if (el === 'fire') S.vfx.flame(x, y, dir * rand(80, 260) + rand(-60, 60), rand(-160, 40), rand(8, 15), rand(0.18, 0.34), 0.9);
+    if (el === 'fire') S.vfx.flame(x, y, dir * rand(90, 290) + rand(-60, 60), rand(-180, 40), rand(8, 15), rand(0.18, 0.34), 1.0);
     else if (el === 'water') S.vfx.water(x, y, dir * rand(80, 280) + rand(-80, 80), rand(-240, -20), rand(4, 9), 0.85, 0);
-    else if (el === 'ice') S.vfx.piece(x, y, dir * rand(80, 260), rand(-220, -20), makeStonePoly(rand(5, 9), i * 31 + 7, true), 'rgba(207,250,254,0.88)', '#0369a1', 0.8, true);
-    else if (el === 'earth') S.vfx.piece(x, y, dir * rand(80, 240), rand(-220, -20), makeStonePoly(rand(5, 9), i * 29 + 3, true), '#78716c', '#1c1917', 0.8, false);
+    else if (el === 'ice') S.vfx.piece(x, y, dir * rand(80, 260), rand(-220, -20), makeStonePoly(rand(5, 9), i * 31 + 7, true), '#e0f2fe', '#0369a1', 0.8, true);
+    else if (el === 'earth') S.vfx.piece(x, y, dir * rand(80, 240), rand(-220, -20), makeStonePoly(rand(5, 9), i * 29 + 3, true), '#8a7e72', '#161412', 0.8, false);
     else if (el === 'lava') S.vfx.magma(x, y, dir * rand(50, 200), rand(-220, -20), rand(6, 11), 1.3);
-    else if (el === 'lightning') S.vfx.spark(x, y, dir * rand(100, 300), rand(-160, 160), 12, '#818cf8', 0.16);
+    else if (el === 'lightning') S.vfx.spark(x, y, dir * rand(100, 300), rand(-160, 160), 14, '#818cf8', 0.16);
     else S.vfx.airPuff(x, y, dir * rand(140, 280), rand(-80, 80), 0.38);
   }
 }
@@ -3085,7 +3067,8 @@ function stepWorld(dt) {
 
     if (p.y >= GROUND_Y - p.r * 0.45) {
       if (p.kind === 'sky_burst') {
-        for (let k = 0; k < 5; k++) S.vfx.flame(p.x + rand(-14, 14), GROUND_Y - 4, rand(-90, 90), -rand(70, 170), rand(8, 13), 0.28, 0.85);
+        for (let k = 0; k < 6; k++) S.vfx.flame(p.x + rand(-18, 18), GROUND_Y - 4, rand(-110, 110), -rand(110, 240), rand(8, 14), 0.3, 1.0);
+        S.vfx.glint(p.x, GROUND_Y - 14, 11, '#f97316', 0.24);
         S.projs.splice(i, 1); continue;
       }
       if (p.kind === 'lava_boulder') {
@@ -3182,15 +3165,14 @@ function drawStone(x, y, poly, rot, fill, hi, edge, chipDepth, isLava) {
   if (hAbove > 4) {
     const ss = clamp(1 - hAbove / 260, 0.28, 1);
     ctx.save();
-    ctx.fillStyle = `rgba(15,15,18,${(0.13 * ss).toFixed(3)})`;
-    ctx.beginPath(); ctx.ellipse(x, GROUND_Y + 1, 24 * ss, 4.2 * ss, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = `rgba(15,15,18,${(0.15 * ss).toFixed(3)})`;
+    ctx.beginPath(); ctx.ellipse(x, GROUND_Y + 1, 26 * ss, 4.4 * ss, 0, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
   ctx.save(); ctx.translate(x, y); ctx.rotate(rot || 0);
   const pts = poly.pts;
   // Base shadow stone body
-  ctx.fillStyle = isLava ? '#241b19' : '#4a433d';
-  ctx.strokeStyle = edge || '#1c1917'; ctx.lineWidth = 1.8;
+  ctx.fillStyle = isLava ? '#1c1715' : '#4a433d';
   ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); ctx.fill();
   // Distinct faceted mineral planes (light top-left, mid body, deep underside!)
   if (pts.length >= 5) {
@@ -3200,35 +3182,65 @@ function drawStone(x, y, poly, rot, fill, hi, edge, chipDepth, isLava) {
       const mx = (a.x + b.x) * 0.5, my = (a.y + b.y) * 0.5;
       const lum = (-mx * 0.55 - my * 0.84) / (Math.hypot(mx, my) || 1);
       ctx.fillStyle = isLava
-        ? (lum > 0.25 ? '#4c261c' : lum > -0.2 ? '#2c1f1c' : '#181312')
-        : (lum > 0.35 ? (hi || '#c4b8a8') : lum > -0.15 ? (fill || '#7d746b') : '#3d3732');
+        ? (lum > 0.28 ? '#3a2219' : lum > -0.2 ? '#231a18' : '#141110')
+        : (lum > 0.32 ? (hi || '#d6c8b6') : lum > -0.16 ? (fill || '#8a7e72') : '#463f38');
       ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.closePath(); ctx.fill();
     }
   }
-  // Subtle mineral strata banding across stone interior
   ctx.save();
   ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); ctx.clip();
-  ctx.strokeStyle = isLava ? 'rgba(249,115,22,0.55)' : 'rgba(28,25,23,0.14)';
-  ctx.lineWidth = isLava ? 2.2 : 1.5;
-  ctx.beginPath(); ctx.moveTo(-40, -6); ctx.lineTo(40, -2); ctx.moveTo(-40, 8); ctx.lineTo(40, 12); ctx.stroke();
+  // Bold mineral strata / glowing magma veins
+  ctx.strokeStyle = isLava ? '#f97316' : 'rgba(28,25,23,0.22)';
+  ctx.lineWidth = isLava ? 3.2 : 1.5;
+  ctx.beginPath(); ctx.moveTo(-40, -6); ctx.lineTo(-4, -1); ctx.lineTo(40, -5); ctx.moveTo(-40, 9); ctx.lineTo(8, 13); ctx.lineTo(40, 7); ctx.stroke();
+  if (isLava) {
+    ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(-36, -6); ctx.lineTo(-4, -1); ctx.lineTo(36, -5); ctx.stroke();
+  }
+  // Ink cross-hatch shading ticks on underside for hand-drawn stone depth (ref_12–14)
+  if (!isLava) {
+    ctx.strokeStyle = 'rgba(20,18,16,0.32)'; ctx.lineWidth = 1.1;
+    for (let k = -20; k <= 20; k += 7) {
+      ctx.beginPath(); ctx.moveTo(k, 8); ctx.lineTo(k - 5, 22); ctx.stroke();
+    }
+  }
   // Freshly exposed bright broken limestone face on Shard Cannon source rock!
   if (chipDepth && chipDepth > 0) {
     const cutX = 28 - chipDepth * 10;
-    ctx.fillStyle = '#e5dfd4';
+    ctx.fillStyle = '#efe9df';
     ctx.beginPath(); ctx.moveTo(cutX, -40); ctx.lineTo(cutX + 6, -8); ctx.lineTo(cutX - 2, 16); ctx.lineTo(cutX + 12, 40);
     ctx.lineTo(50, 40); ctx.lineTo(50, -40); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#57534e'; ctx.lineWidth = 1.6;
+    ctx.strokeStyle = '#44403c'; ctx.lineWidth = 1.8;
     ctx.beginPath(); ctx.moveTo(cutX, -40); ctx.lineTo(cutX + 6, -8); ctx.lineTo(cutX - 2, 16); ctx.lineTo(cutX + 12, 40); ctx.stroke();
   }
   ctx.restore();
-  // Crisp outer contour & fixed jagged fracture lines
-  ctx.strokeStyle = edge || '#1c1917'; ctx.lineWidth = 1.7;
+  // Bold dark outer contour & crisp jagged fracture lines
+  ctx.strokeStyle = edge || '#161412'; ctx.lineWidth = 2.2;
   ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.closePath(); ctx.stroke();
-  ctx.strokeStyle = isLava ? '#fb923c' : 'rgba(20,18,16,0.52)';
-  ctx.lineWidth = isLava ? 2.2 : 1.25;
+  ctx.strokeStyle = isLava ? '#fde047' : 'rgba(18,16,14,0.68)';
+  ctx.lineWidth = isLava ? 2.4 : 1.5;
   for (const c of poly.cracks) {
     ctx.beginPath(); ctx.moveTo(c.x1, c.y1); ctx.lineTo(c.xm, c.ym); ctx.lineTo(c.x2, c.y2); ctx.stroke();
   }
+  ctx.restore();
+}
+
+function drawDirtCurtain(x, y, r) {
+  // Trailing vertical dirt/gravel ribbons hanging beneath extracted boulders (ref_13–14)
+  const h = GROUND_Y - y;
+  if (h < 8 || h > 150) return;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(120,104,88,0.58)'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+  for (let i = -2; i <= 2; i++) {
+    const ox = x + i * r * 0.32;
+    const len = h * (0.55 + Math.abs(Math.sin(i * 2.1 + S.time * 4)) * 0.45);
+    ctx.beginPath(); ctx.moveTo(ox, y + r * 0.55); ctx.lineTo(ox + Math.sin(S.time * 9 + i) * 3, Math.min(GROUND_Y, y + r * 0.55 + len)); ctx.stroke();
+  }
+  ctx.fillStyle = '#57534e'; ctx.strokeStyle = '#1c1917'; ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(x - r * 1.15, GROUND_Y); ctx.lineTo(x - r * 0.65, GROUND_Y - 11);
+  ctx.lineTo(x - r * 0.12, GROUND_Y - 4); ctx.lineTo(x + r * 0.45, GROUND_Y - 13);
+  ctx.lineTo(x + r * 1.15, GROUND_Y); ctx.closePath(); ctx.fill(); ctx.stroke();
   ctx.restore();
 }
 
@@ -3258,76 +3270,121 @@ function render(dt) {
   for (const pl of S.platforms) {
     const px = pl.x - pl.w * 0.5, py = pl.y - pl.h;
     const pg = ctx.createLinearGradient(px, py, px + pl.w, pl.y);
-    pg.addColorStop(0, '#78716c'); pg.addColorStop(0.55, '#57534e'); pg.addColorStop(1, '#3d3732');
-    ctx.fillStyle = pg; ctx.strokeStyle = '#1c1917'; ctx.lineWidth = 2;
+    pg.addColorStop(0, '#8a7e72'); pg.addColorStop(0.55, '#5e554d'); pg.addColorStop(1, '#3d3732');
+    ctx.fillStyle = pg; ctx.strokeStyle = '#161412'; ctx.lineWidth = 2.2;
     ctx.fillRect(px, py, pl.w, pl.h); ctx.strokeRect(px, py, pl.w, pl.h);
-    ctx.fillStyle = '#c4b8a8'; ctx.fillRect(px + 2, py + 2, pl.w - 4, 6);
+    ctx.fillStyle = '#d6c8b6'; ctx.fillRect(px + 2, py + 2, pl.w - 4, 6);
   }
-  // Source rock (Shard Cannon loses geometric wedges on facing side exposing fresh stone!) & Formation Breaker
+  // Source rock (Shard Cannon loses geometric wedges exposing fresh limestone!) & Formation Breaker with dirt curtains
   for (const sr of S.sources) {
+    drawDirtCurtain(sr.x, sr.y, sr.r || 30);
     const lost = sr.chipsLeft !== undefined ? (3 - sr.chipsLeft) : 0;
     const scale = sr.chipsLeft !== undefined ? (0.72 + sr.chipsLeft * 0.095) : 1;
     ctx.save(); ctx.translate(sr.x, sr.y); ctx.scale(scale, scale);
-    drawStone(0, 0, sr.poly, 0, '#7d746b', '#c4b8a8', '#1c1917', lost, false);
+    drawStone(0, 0, sr.poly, 0, '#8a7e72', '#d6c8b6', '#161412', lost, false);
     ctx.restore();
   }
-  for (const st of S.stones) drawStone(st.x, st.y, st.poly, 0, '#7d746b', '#c4b8a8', '#1c1917', 0, false);
+  for (const st of S.stones) {
+    drawDirtCurtain(st.x, st.y, st.r || 18);
+    drawStone(st.x, st.y, st.poly, 0, '#8a7e72', '#d6c8b6', '#161412', 0, false);
+  }
 
   if (S.mode === 'training') S.bag.draw(ctx);
   for (const e of S.enemies) e.draw(ctx);
   if (S.opp) S.opp.draw(ctx);
   S.player.draw(ctx);
 
-  // Solid/stable geometry projectiles (rigid stones, ice spears, crusted lava boulders)
+  // Solid/stable geometry projectiles (rigid stones with dust speed streaks, ice spears, crusted lava boulders, Skyfall fire spears!)
   for (const p of S.projs) {
-    if (p.kind === 'stone') drawStone(p.x, p.y, p.poly, p.rot, '#57534e', '#a8a29e', '#1c1917');
-    else if (p.kind === 'ice_spear') {
+    if (p.kind === 'stone') {
+      // Crisp horizontal dust/motion speed streaks trailing punched boulders (ref_16–17)
+      const spd = Math.hypot(p.vx, p.vy) || 1, ux = p.vx / spd, uy = p.vy / spd;
+      ctx.save(); ctx.strokeStyle = 'rgba(120,104,88,0.58)'; ctx.lineCap = 'round';
+      for (let k = -1; k <= 1; k++) {
+        const ox = -uy * k * p.r * 0.55, oy = ux * k * p.r * 0.55;
+        ctx.lineWidth = k === 0 ? 2.4 : 1.5;
+        ctx.beginPath(); ctx.moveTo(p.x + ox, p.y + oy); ctx.lineTo(p.x + ox - ux * (28 + Math.abs(k) * 14), p.y + oy - uy * (28 + Math.abs(k) * 14)); ctx.stroke();
+      }
+      ctx.restore();
+      drawStone(p.x, p.y, p.poly, p.rot, '#78716c', '#d6c8b6', '#161412');
+    } else if (p.kind === 'ice_spear') {
       ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(Math.atan2(p.vy, p.vx));
-      ctx.fillStyle = 'rgba(207,250,254,0.9)'; ctx.strokeStyle = '#0369a1'; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.moveTo(32, 0); ctx.lineTo(-8, -9); ctx.lineTo(-24, 0); ctx.lineTo(-8, 9); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#e0f2fe'; ctx.strokeStyle = '#0369a1'; ctx.lineWidth = 2.0;
+      ctx.beginPath(); ctx.moveTo(36, 0); ctx.lineTo(-6, -10); ctx.lineTo(-28, 0); ctx.lineTo(-6, 10); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.moveTo(32, 0); ctx.lineTo(-4, -7); ctx.lineTo(-20, 0); ctx.closePath(); ctx.fill();
       ctx.restore();
     } else if (p.kind === 'lava_boulder') {
-      drawStone(p.x, p.y, p.poly, p.rot, '#292524', '#ea580c', '#1c1917');
+      drawStone(p.x, p.y, p.poly, p.rot, '#292524', '#f97316', '#141110', 0, true);
+    } else if (p.kind === 'sky_burst') {
+      // Sleek blazing streaked meteor spear matching ref_10!
+      const ang = Math.atan2(p.vy, p.vx);
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(ang);
+      ctx.fillStyle = '#b91c1c';
+      ctx.beginPath(); ctx.moveTo(22, 0); ctx.lineTo(-8, -9); ctx.lineTo(-46, 0); ctx.lineTo(-8, 9); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#f97316';
+      ctx.beginPath(); ctx.moveTo(19, 0); ctx.lineTo(-6, -6); ctx.lineTo(-34, 0); ctx.lineTo(-6, 6); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-4, -3); ctx.lineTo(-18, 0); ctx.lineTo(-4, 3); ctx.closePath(); ctx.fill();
+      ctx.restore();
     }
   }
 
-  // Earth launch pillar, Ice Ridge, Ice Shatter & subtle sparse Air Tornado
+  // Earth jagged erupting spikes (ref_15/18/19), faceted Ice Ridge & Shatter, and crisp teal-gray swirling Air Tornado (ref_29–32)!
   ctx.save(); ctx.beginPath(); ctx.rect(-300, -100, WORLD_W + 600, GROUND_Y + 100); ctx.clip();
   for (const e of S.effects) {
     const t = e.life / e.max;
     if (e.kind === 'earth_pillar') {
-      const h = e.h * Math.min(1, t * 5) * (t > 0.7 ? (1 - t) / 0.3 : 1);
-      ctx.fillStyle = '#44403c'; ctx.strokeStyle = '#1c1917'; ctx.lineWidth = 2;
-      ctx.fillRect(e.x - 28, GROUND_Y - h, 56, h); ctx.strokeRect(e.x - 28, GROUND_Y - h, 56, h);
+      const scH = Math.min(1, t * 5.2) * (t > 0.7 ? (1 - t) / 0.3 : 1);
+      const spikes = [[-36, 0.56, -0.28], [-16, 0.86, -0.10], [0, 1.0, 0.04], [18, 0.78, 0.16], [34, 0.52, 0.30]];
+      for (const [ox, hm, tilt] of spikes) {
+        const h = e.h * hm * scH, w = 17 + hm * 9;
+        ctx.save(); ctx.translate(e.x + ox, GROUND_Y); ctx.rotate(tilt);
+        ctx.fillStyle = '#78716c'; ctx.strokeStyle = '#161412'; ctx.lineWidth = 2.0;
+        ctx.beginPath(); ctx.moveTo(-w * 0.5, 4); ctx.lineTo(-w * 0.2, -h * 0.75); ctx.lineTo(0, -h); ctx.lineTo(w * 0.28, -h * 0.65); ctx.lineTo(w * 0.5, 4); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#d6c8b6';
+        ctx.beginPath(); ctx.moveTo(-w * 0.4, 2); ctx.lineTo(-w * 0.16, -h * 0.72); ctx.lineTo(0, -h); ctx.lineTo(0, 2); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
     } else if (e.kind === 'ice_ridge') {
       for (let k = 0; k < 5; k++) {
         const st = t * 5 - k * 0.55; if (st <= 0) continue;
-        const h = (56 + (k % 2) * 26) * Math.min(1, st * 2) * (t > 0.72 ? (1 - t) / 0.28 : 1);
+        const h = (62 + (k % 2) * 32) * Math.min(1, st * 2) * (t > 0.72 ? (1 - t) / 0.28 : 1);
         const rx = e.x + e.dir * k * 66;
-        ctx.fillStyle = 'rgba(186,230,253,0.88)'; ctx.strokeStyle = '#0369a1'; ctx.lineWidth = 1.6;
-        ctx.beginPath(); ctx.moveTo(rx - 18, GROUND_Y); ctx.lineTo(rx, GROUND_Y - h); ctx.lineTo(rx + 18, GROUND_Y); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#bae6fd'; ctx.strokeStyle = '#0369a1'; ctx.lineWidth = 1.9;
+        ctx.beginPath(); ctx.moveTo(rx - 22, GROUND_Y); ctx.lineTo(rx - 6, GROUND_Y - h * 0.78); ctx.lineTo(rx, GROUND_Y - h); ctx.lineTo(rx + 18, GROUND_Y); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#f0f9ff';
+        ctx.beginPath(); ctx.moveTo(rx - 18, GROUND_Y); ctx.lineTo(rx - 5, GROUND_Y - h * 0.76); ctx.lineTo(rx, GROUND_Y - h); ctx.lineTo(rx, GROUND_Y); ctx.closePath(); ctx.fill();
       }
     } else if (e.kind === 'ice_shatter') {
       for (const sd of [-1, 1]) {
         const sx = e.x + sd * (e.gap + 14);
-        ctx.fillStyle = 'rgba(186,230,253,0.9)'; ctx.strokeStyle = '#0369a1'; ctx.lineWidth = 1.8;
-        ctx.beginPath(); ctx.moveTo(sx - 18, GROUND_Y); ctx.lineTo(sx, GROUND_Y - 106); ctx.lineTo(sx + 18, GROUND_Y); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#bae6fd'; ctx.strokeStyle = '#0369a1'; ctx.lineWidth = 2.0;
+        ctx.beginPath(); ctx.moveTo(sx - 24, GROUND_Y); ctx.lineTo(sx - sd * 8, GROUND_Y - 82); ctx.lineTo(sx, GROUND_Y - 118); ctx.lineTo(sx + 20, GROUND_Y); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#f0f9ff';
+        ctx.beginPath(); ctx.moveTo(sx - 18, GROUND_Y); ctx.lineTo(sx, GROUND_Y - 118); ctx.lineTo(sx, GROUND_Y); ctx.closePath(); ctx.fill();
       }
     } else if (e.kind === 'tornado') {
-      // Mostly invisible traveling vortex revealed by sparse dust & short subtle contours
+      // Airy swirling tapered teal-gray wind ribbons around open transparent white space (ref_29–32!)
       const fade = Math.min(1, (1 - t) * 2.2);
-      ctx.save(); ctx.globalAlpha = fade;
-      const cg = ctx.createRadialGradient(e.x, GROUND_Y - 2, 4, e.x, GROUND_Y - 2, 72);
-      cg.addColorStop(0, 'rgba(100,116,139,0.28)'); cg.addColorStop(1, 'rgba(148,163,184,0)');
-      ctx.fillStyle = cg; ctx.beginPath(); ctx.ellipse(e.x, GROUND_Y - 1, 74, 18, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.lineCap = 'round';
-      for (let i = 0; i < 6; i++) {
-        const f = ((i / 6) + S.time * 0.9) % 1;
-        const ry = GROUND_Y - 10 - f * e.h * 0.9, rw = 16 + f * 62;
-        const a0 = S.time * 10 + i * 2.2;
-        ctx.strokeStyle = `rgba(100,116,139,${(Math.sin(f * Math.PI) * 0.34).toFixed(3)})`;
-        ctx.lineWidth = 1.4;
-        ctx.beginPath(); ctx.ellipse(e.x, ry, rw, 5 + f * 6, 0, a0, a0 + 0.9); ctx.stroke();
+      ctx.save(); ctx.globalAlpha = fade; ctx.lineCap = 'round';
+      for (let i = 0; i < 11; i++) {
+        const f = ((i / 11) + S.time * 0.85) % 1;
+        const ry = GROUND_Y - 8 - f * e.h * 0.92;
+        const rw = 16 + Math.pow(f, 0.82) * 74;
+        const a0 = S.time * (11 - f * 3) + i * 1.9;
+        const al = Math.sin(f * Math.PI) * 0.82;
+        ctx.strokeStyle = i % 2 === 0 ? `rgba(15,118,110,${al.toFixed(3)})` : `rgba(45,212,191,${(al * 0.85).toFixed(3)})`;
+        ctx.lineWidth = 2.0 + (1 - f) * 2.4;
+        ctx.beginPath(); ctx.ellipse(e.x, ry, rw, 7 + f * 12, Math.sin(S.time * 4 + i) * 0.08, a0, a0 + 1.55); ctx.stroke();
+      }
+      // Sweeping ground dust flicks at vortex base
+      ctx.strokeStyle = 'rgba(15,118,110,0.65)'; ctx.lineWidth = 2.0;
+      for (const sd of [-1, 1]) {
+        const ph = (S.time * 5 + (sd > 0 ? 1.5 : 0)) % 1;
+        ctx.beginPath(); ctx.moveTo(e.x + sd * (14 + ph * 34), GROUND_Y - 2);
+        ctx.quadraticCurveTo(e.x + sd * (42 + ph * 26), GROUND_Y - 12 - ph * 16, e.x + sd * (68 + ph * 18), GROUND_Y - 26 - ph * 22);
+        ctx.stroke();
       }
       ctx.restore();
     }
