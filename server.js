@@ -748,6 +748,8 @@ const server = http.createServer((req, res) => {
   }
   const STATIC_ASSETS = {
     '/manifest.json': 'application/manifest+json; charset=utf-8',
+    '/robots.txt': 'text/plain; charset=utf-8',
+    '/sitemap.xml': 'application/xml; charset=utf-8',
     '/og-preview.png': 'image/png',
     '/icon-192.png': 'image/png',
     '/icon-512.png': 'image/png',

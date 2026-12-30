@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://conallbrown123.github.io/ember-white-void/sitemap.xml
